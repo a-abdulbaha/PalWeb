@@ -1,6 +1,4 @@
 /.junie
-/android
-/ios
 /dist
 /node_modules
 /public/build
