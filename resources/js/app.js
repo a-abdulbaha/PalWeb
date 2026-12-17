@@ -8,7 +8,7 @@ import Pusher from 'pusher-js';
 import {registerSW} from 'virtual:pwa-register';
 import 'vue3-carousel/dist/carousel.css';
 import {useUserStore} from './stores/UserStore.js';
-import {bootstrapHttp} from './http.js';
+import {bootstrapHttp, nativeAuthExpiredEvent} from './http.js';
 import {
     flushUserInterfacePreferenceSync,
     initializeUserInterfacePreferences,
@@ -38,6 +38,11 @@ registerSW({
 });
 
 const pinia = createPinia();
+
+window.addEventListener(nativeAuthExpiredEvent, () => {
+    useUserStore(pinia).clearUser();
+    router.replace({name: 'homepage'});
+});
 
 const httpReady = bootstrapHttp().catch((error) => {
     console.error('Failed to bootstrap HTTP:', error);

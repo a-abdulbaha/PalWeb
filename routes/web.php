@@ -45,7 +45,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('/api')->group(function () {
+Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     Route::get('/home', [HomeController::class, 'index']);
     Route::get('/csrf-token', fn () => response()->json(['csrfToken' => csrf_token()]));
     Route::post('/language/{lang}', [LanguageController::class, 'store']);
@@ -57,9 +57,9 @@ Route::prefix('/api')->group(function () {
         Route::get('/{term:slug}', 'show');
         Route::get('/{term}/sentences/{gloss}', 'getSentences');
         Route::get('/{term}/pronunciations', 'getPronunciations');
-        Route::post('/{term}/pin', 'pin')->middleware(['auth', 'verified']);
+        Route::post('/{term}/pin', 'pin')->middleware(['auth:sanctum', 'verified']);
 
-        Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+        Route::middleware(['auth:sanctum', 'verified', 'admin'])->group(function () {
             Route::post('/', 'store');
             Route::get('/{term}/edit', 'edit')->whereNumber('term');
             Route::put('/{term}', 'update');
@@ -83,9 +83,9 @@ Route::prefix('/api')->group(function () {
         Route::get('/random', 'random');
         Route::post('/many', 'getMany');
         Route::get('/{sentence}', 'show');
-        Route::post('/{sentence}/pin', 'pin')->middleware(['auth', 'verified']);
+        Route::post('/{sentence}/pin', 'pin')->middleware(['auth:sanctum', 'verified']);
 
-        Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+        Route::middleware(['auth:sanctum', 'verified', 'admin'])->group(function () {
             Route::post('/', 'store');
             Route::get('/{sentence}/edit', 'edit')->whereNumber('sentence');
             Route::put('/{sentence}', 'update');
@@ -103,7 +103,7 @@ Route::prefix('/api')->group(function () {
         Route::get('/tree', 'getWikiTree');
         Route::get('/{page:slug}', 'show');
 
-        Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+        Route::middleware(['auth:sanctum', 'verified', 'admin'])->group(function () {
             Route::post('/', 'store');
             Route::get('/{page}/edit', 'edit')->whereNumber('page');
             Route::patch('/{page}', 'update');
@@ -111,7 +111,7 @@ Route::prefix('/api')->group(function () {
         });
     });
 
-    Route::middleware(['auth'])->group(function () {
+    Route::middleware(['auth:sanctum'])->group(function () {
         Route::get('/community', [CommunityController::class, 'index']);
 
         Route::prefix('/email')->controller(EmailVerificationController::class)->group(function () {
@@ -161,7 +161,7 @@ Route::prefix('/api')->group(function () {
             });
     });
 
-    Route::middleware(['auth', 'verified'])->group(function () {
+    Route::middleware(['auth:sanctum', 'verified'])->group(function () {
         Route::prefix('/auth')->controller(UserController::class)->group(function () {
             Route::get('/decks', 'getDecks');
             Route::patch('/preferences', 'updatePreferences');
@@ -349,6 +349,8 @@ Route::prefix('/api')->group(function () {
             });
         });
     });
+});
 
+Route::prefix('/api')->group(function () {
     require __DIR__.'/auth.php';
 });

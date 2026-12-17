@@ -33,14 +33,21 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(AppServiceProvider::HOME);
         $middleware->redirectUsersTo(AppServiceProvider::HOME);
 
-        $middleware->web([
-            \App\Http\Middleware\SetSiteLocale::class,
-            \App\Http\Middleware\TrackPageViews::class,
-        ]);
+        $middleware->web(
+            append: [
+                \App\Http\Middleware\SetSiteLocale::class,
+                \App\Http\Middleware\TrackPageViews::class,
+            ],
+            replace: [
+                \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class
+                    => \App\Http\Middleware\ValidateCsrfTokenForSessionRequests::class,
+            ],
+        );
 
         $middleware->throttleApi();
 
         $middleware->alias([
+            'sanctum.optional' => \App\Http\Middleware\AuthenticateSanctumWhenPresent::class,
             'admin' => \App\Http\Middleware\MustBeAdmin::class,
             'student' => \App\Http\Middleware\MustBeStudent::class,
             'pageDescription' => \App\Http\Middleware\PageDescription::class,

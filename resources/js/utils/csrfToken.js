@@ -12,4 +12,8 @@ export function syncCsrfToken(token) {
     }
 
     meta.setAttribute('content', token);
+
+    if (window.axios?.defaults?.headers?.common) {
+        window.axios.defaults.headers.common['X-CSRF-TOKEN'] = token;
+    }
 }

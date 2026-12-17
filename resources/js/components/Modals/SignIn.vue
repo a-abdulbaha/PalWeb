@@ -12,6 +12,8 @@ import {
     flushUserInterfacePreferenceSync,
     reconcileUserInterfacePreferencesWithUser,
 } from "../../runtime/preferences.js";
+import {Capacitor} from '@capacitor/core';
+import {storeNativeAuthToken} from '../../http.js';
 
 const Notifier = useNotifier();
 const UserStore = useUserStore();
@@ -51,7 +53,16 @@ const signIn = async () => {
     clearSignInErrors();
 
     try {
-        const {data} = await axios.post('/api/auth/signin', signInPayload());
+        const isNative = Capacitor.isNativePlatform();
+        const {data} = await axios.post(
+            isNative ? '/api/auth/native/signin' : '/api/auth/signin',
+            signInPayload(),
+        );
+
+        if (isNative) {
+            await storeNativeAuthToken(data.token);
+        }
+
         syncCsrfToken(data.csrf_token);
 
         UserStore.setUser(data.user);

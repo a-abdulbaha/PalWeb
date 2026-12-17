@@ -8,7 +8,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('/auth')->group(function () {
-    Route::get('/user', [AuthenticatedSessionController::class, 'show']);
+    Route::get('/user', [AuthenticatedSessionController::class, 'show'])->middleware('sanctum.optional');
 
     Route::prefix('/discord')->controller(OAuthController::class)->group(function () {
         Route::get('/', 'redirect');
@@ -24,7 +24,7 @@ Route::prefix('/auth')->group(function () {
         Route::post('/reset-password', [NewPasswordController::class, 'store']);
     });
 
-    Route::middleware(['auth'])->group(function () {
+    Route::middleware(['auth:sanctum'])->group(function () {
         Route::patch('/change-password', [NewPasswordController::class, 'update']);
 
         Route::post('/signout', [AuthenticatedSessionController::class, 'destroy']);

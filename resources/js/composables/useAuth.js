@@ -3,6 +3,8 @@ import {useRouter} from 'vue-router';
 import {useUserStore} from '../stores/UserStore.js';
 import {useNotifier} from './useNotifier.js';
 import {syncCsrfToken} from '../utils/csrfToken.js';
+import {clearNativeAuthToken} from '../http.js';
+import {isNativeApp} from '../utils/nativeAuthToken.js';
 
 export function useAuth() {
     const router = useRouter();
@@ -80,6 +82,14 @@ export function useAuth() {
 
         try {
             const { data } = await axios.post('/api/auth/signout');
+
+            if (isNativeApp()) {
+                try {
+                    await clearNativeAuthToken();
+                } catch (error) {
+                    console.error('Failed to remove signed-out native auth token:', error);
+                }
+            }
 
             syncCsrfToken(data.csrf_token);
 

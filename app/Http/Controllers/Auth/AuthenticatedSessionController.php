@@ -8,6 +8,7 @@ use App\Http\Resources\UserAuthResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\Sanctum;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -35,6 +36,16 @@ class AuthenticatedSessionController extends Controller
     public function destroy(Request $request): JsonResponse
     {
         $user = $request->user();
+        $accessToken = $user?->currentAccessToken();
+        $tokenModel = Sanctum::personalAccessTokenModel();
+
+        if ($accessToken instanceof $tokenModel) {
+            $accessToken->delete();
+
+            return response()->json([
+                'user' => new UserAuthResource($user),
+            ]);
+        }
 
         Auth::guard('web')->logout();
 
