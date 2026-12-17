@@ -1,6 +1,7 @@
 import {defineStore} from 'pinia';
 import {reactive, ref} from 'vue';
 import {disableWebPush, enableWebPush} from "../push.js";
+import {Capacitor} from '@capacitor/core';
 
 export const useNotificationStore = defineStore('NotificationStore', () => {
     const notifications = reactive([]);
@@ -33,6 +34,11 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
         currentBrowserSubscribed.value = false;
         currentBrowserSubscription.value = null;
 
+        if (Capacitor.isNativePlatform()) {
+            showPushSubscribeHint.value = false;
+            return false;
+        }
+
         if (!('serviceWorker' in navigator)) {
             showPushSubscribeHint.value = false;
             return false;
@@ -55,6 +61,11 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
     };
 
     const toggleBrowserSubscription = async (enabled) => {
+        if (Capacitor.isNativePlatform()) {
+            showPushSubscribeHint.value = false;
+            return false;
+        }
+
         if (isUpdatingBrowserSubscription.value) {
             return currentBrowserSubscribed.value;
         }

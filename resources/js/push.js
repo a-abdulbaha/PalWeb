@@ -1,4 +1,11 @@
+import axios from 'axios';
+import {Capacitor} from '@capacitor/core';
+
 export async function enableWebPush() {
+    if (Capacitor.isNativePlatform()) {
+        throw new Error('Browser push notifications are unavailable in the native app.');
+    }
+
     if (!('serviceWorker' in navigator)) {
         throw new Error('Service workers are not supported in this browser.');
     }
@@ -26,32 +33,16 @@ export async function enableWebPush() {
         applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
     });
 
-    const response = await fetch('/api/push-subscriptions', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-        },
-        body: JSON.stringify(subscription.toJSON()),
-    });
+    const {data} = await axios.post('/api/push-subscriptions', subscription.toJSON());
 
-    const contentType = response.headers.get('content-type') || '';
-    const rawBody = await response.text();
-
-    if (!response.ok) {
-        throw new Error(`Failed to save push subscription (${response.status}).`);
-    }
-
-    if (!contentType.includes('application/json')) {
-        throw new Error('Server returned HTML instead of JSON. Check console/network logs.');
-    }
-
-    return JSON.parse(rawBody);
+    return data;
 }
 
 export async function disableWebPush() {
+    if (Capacitor.isNativePlatform()) {
+        throw new Error('Browser push notifications are unavailable in the native app.');
+    }
+
     if (!('serviceWorker' in navigator)) {
         throw new Error('Service workers are not supported in this browser.');
     }
@@ -63,31 +54,13 @@ export async function disableWebPush() {
         return {message: 'No active push subscription found.'};
     }
 
-    const response = await fetch('/api/push-subscriptions', {
-        method: 'DELETE',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-        },
-        body: JSON.stringify({endpoint: subscription.endpoint}),
+    const {data} = await axios.delete('/api/push-subscriptions', {
+        data: {endpoint: subscription.endpoint},
     });
-
-    const contentType = response.headers.get('content-type') || '';
-    const rawBody = await response.text();
-
-    if (!response.ok) {
-        throw new Error(`Failed to delete push subscription (${response.status}).`);
-    }
 
     await subscription.unsubscribe();
 
-    if (!contentType.includes('application/json')) {
-        throw new Error('Server returned HTML instead of JSON.');
-    }
-
-    return JSON.parse(rawBody);
+    return data;
 }
 
 function urlBase64ToUint8Array(base64String) {

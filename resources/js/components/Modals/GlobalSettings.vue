@@ -7,6 +7,7 @@ import ToggleSingle from '../ToggleSingle.vue';
 import {useI18n} from 'vue-i18n';
 import i18n from '../../i18n.js';
 import {changeApplicationLocale} from '../../runtime/preferences.js';
+import {Capacitor} from '@capacitor/core';
 
 const UserStore = useUserStore();
 const NavigationStore = useNavigationStore();
@@ -81,7 +82,7 @@ const toggleNotifications = async (nextValue) => {
                     </option>
                 </select>
             </div>
-            <ToggleSingle v-if="UserStore.isUser"
+            <ToggleSingle v-if="UserStore.isUser && !Capacitor.isNativePlatform()"
                           :model-value="NotificationStore.currentBrowserSubscribed"
                           @update:modelValue="toggleNotifications"
                           :label="$t('modals.settings.fields.notifications')"
