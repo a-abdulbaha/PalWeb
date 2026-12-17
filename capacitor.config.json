@@ -1,0 +1,5 @@
+{
+    "appId": "app.palweb",
+    "appName": "PalWeb",
+    "webDir": "dist/capacitor"
+}
