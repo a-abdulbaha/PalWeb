@@ -353,7 +353,7 @@ onMounted(() => {
                         </RouterLink>
                         <RouterLink :to="{ name: 'password.edit' }">{{ $t('nav.sidebar.change-password') }}</RouterLink>
                         <button v-if="!UserStore.user.has_discord"
-                                @click="startDiscordAuth"
+                                @click="startDiscordAuth('link')"
                                 :disabled="startingDiscordAuth"
                         >
                             {{ $t('nav.sidebar.link-discord') }}

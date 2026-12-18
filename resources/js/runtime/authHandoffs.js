@@ -113,6 +113,30 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
     };
 
     const handleBrowserVerificationResult = (to) => {
+        const discordOutcome = to.query.discord_oauth;
+        const discordOutcomeMessages = {
+            linked: ['oauth.discord.link-success', 'success'],
+            'signed-in': ['oauth.discord.signed-in', 'success'],
+            cancelled: ['oauth.discord.link-canceled', 'warning'],
+            'no-account': ['oauth.discord.no-linked-account', 'warning'],
+            'email-unverified': ['oauth.discord.email-unverified', 'warning'],
+            'account-conflict': ['oauth.discord.email-conflict', 'warning'],
+            'already-linked': ['oauth.discord.already-linked', 'info'],
+            'invalid-state': ['oauth.discord.invalid-state', 'error'],
+            failed: ['oauth.discord.auth-failed', 'error'],
+        };
+        const discordNotification = discordOutcomeMessages[discordOutcome];
+
+        if (discordNotification) {
+            notify(pinia, i18n, discordNotification[0], discordNotification[1]);
+            router.replace({
+                path: to.path,
+                query: {...to.query, discord_oauth: undefined},
+                hash: to.hash,
+            });
+            return;
+        }
+
         const succeeded = to.query.verified === '1';
         const failed = to.query.verification_failed === '1';
 

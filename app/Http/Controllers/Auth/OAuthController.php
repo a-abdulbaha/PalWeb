@@ -14,12 +14,33 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 
 class OAuthController extends Controller
 {
+    private const TRANSACTIONS_SESSION_KEY = 'discord_oauth_transactions';
+
     public function redirect(Request $request): JsonResponse
     {
-        if ($request->user() && $request->user()->discord_id) {
+        $intent = $request->query('intent', 'sign-in');
+
+        if (! in_array($intent, ['sign-in', 'link'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => __('oauth.discord.auth-failed'),
+            ], 422);
+        }
+
+        $user = $request->user();
+
+        if ($intent === 'link' && ! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => __('auth.failed'),
+            ], 401);
+        }
+
+        if ($intent === 'link' && $user->discord_id) {
             return response()->json([
                 'success' => false,
                 'message' => __('oauth.discord.already-linked'),
@@ -30,6 +51,24 @@ class OAuthController extends Controller
             ->scopes(['identify', 'email', 'guilds'])
             ->redirect();
 
+        parse_str((string) parse_url($redirect->getTargetUrl(), PHP_URL_QUERY), $authorizationQuery);
+        $state = $authorizationQuery['state'] ?? null;
+
+        if (! is_string($state) || $state === '') {
+            throw new \RuntimeException('Discord OAuth state was not generated.');
+        }
+
+        $transactions = $request->session()->get(self::TRANSACTIONS_SESSION_KEY, []);
+        $transactions = array_filter($transactions, fn ($transaction) =>
+            ($transaction['created_at'] ?? 0) >= now()->subMinutes(10)->timestamp
+        );
+        $transactions[$state] = [
+            'intent' => $intent,
+            'user_id' => $intent === 'link' ? $user->id : null,
+            'created_at' => now()->timestamp,
+        ];
+        $request->session()->put(self::TRANSACTIONS_SESSION_KEY, $transactions);
+
         return response()->json([
             'success' => true,
             'redirect_url' => $redirect->getTargetUrl(),
@@ -38,83 +77,111 @@ class OAuthController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
-        if ($request->has('error')) {
-            session()->flash('notification', [
-                'type' => 'warning',
-                'message' => __('oauth.discord.link-canceled'),
-            ]);
+        $state = $request->query('state');
+        $transactions = $request->session()->get(self::TRANSACTIONS_SESSION_KEY, []);
+        $transaction = is_string($state) ? ($transactions[$state] ?? null) : null;
 
-            return redirect('/');
+        if (! is_array($transaction)
+            || ($transaction['created_at'] ?? 0) < now()->subMinutes(10)->timestamp
+            || $request->query('iss') !== 'https://discord.com') {
+            return $this->redirectWithOutcome('invalid-state');
+        }
+
+        unset($transactions[$state]);
+        $request->session()->put(self::TRANSACTIONS_SESSION_KEY, $transactions);
+
+        if ($request->has('error')) {
+            $sessionState = $request->session()->pull('state');
+
+            if (! is_string($sessionState) || ! hash_equals($sessionState, $state)) {
+                return $this->redirectWithOutcome('invalid-state');
+            }
+
+            return $this->redirectWithOutcome(
+                $request->query('error') === 'access_denied' ? 'cancelled' : 'failed',
+            );
         }
 
         try {
             $discordUser = Socialite::driver('discord')->user();
-            $user = $request->user();
+        } catch (InvalidStateException) {
+            return $this->redirectWithOutcome('invalid-state');
+        } catch (\Throwable $e) {
+            Log::warning('Discord OAuth callback failed.', ['exception' => $e::class]);
 
-            if ($user) {
-                $this->updateUser($user, $discordUser);
-                $this->checkMembership($user, $discordUser->token);
-
-                session()->flash('notification', [
-                    'type' => 'success',
-                    'message' => __('oauth.discord.link-success'),
-                ]);
-
-            } else {
-                $user = User::where('discord_id', $discordUser->id)->first();
-
-                if ($user) {
-                    Auth::login($user);
-
-                    session()->flash('notification', [
-                        'type' => 'success',
-                        'key' => 'user.notifications.signed-in',
-                        'params' => [
-                            'user' => [
-                                'name' => $user->name,
-                                'ar_name' => $user->ar_name
-                            ]
-                        ],
-                    ]);
-
-                } else {
-                    $user = User::where('email', $discordUser->email)->first();
-
-                    if ($user) {
-                        Auth::login($user);
-
-                        session()->flash('notification', [
-                            'type' => 'success',
-                            'key' => 'user.notifications.signed-in',
-                            'params' => [
-                                'user' => [
-                                    'name' => $user->name,
-                                    'ar_name' => $user->ar_name
-                                ]
-                            ],
-                        ]);
-
-                        $this->updateUser($user, $discordUser);
-                        $this->checkMembership($user, $discordUser->token);
-
-                    } else {
-                        session()->flash('notification', [
-                            'type' => 'warning',
-                            'message' => __('oauth.discord.no-linked-account'),
-                        ]);
-                    }
-                }
-            }
-        } catch (\Exception $e) {
-            Log::error('Failed to authenticate with Discord: '.$e->getMessage());
-
-            session()->flash('notification', [
-                'type' => 'error',
-                'message' => __('oauth.discord.auth-failed'),
-            ]);
+            return $this->redirectWithOutcome('failed');
         }
 
-        return redirect('/');
+        try {
+            $outcome = $transaction['intent'] === 'link'
+                ? $this->linkDiscordAccount($request, $transaction, $discordUser)
+                : $this->signInWithDiscord($request, $discordUser);
+        } catch (\Throwable $e) {
+            Log::warning('Discord OAuth account resolution failed.', ['exception' => $e::class]);
+            $outcome = 'failed';
+        }
+
+        return $this->redirectWithOutcome($outcome);
+    }
+
+    private function linkDiscordAccount(Request $request, array $transaction, object $discordUser): string
+    {
+        $user = $request->user();
+
+        if (! $user || $user->id !== ($transaction['user_id'] ?? null)) {
+            return 'account-conflict';
+        }
+
+        if ($user->discord_id) {
+            return 'already-linked';
+        }
+
+        $discordOwner = User::where('discord_id', $discordUser->getId())->first();
+
+        if ($discordOwner && $discordOwner->isNot($user)) {
+            return 'account-conflict';
+        }
+
+        $this->updateUser($user, $discordUser);
+        $this->checkMembership($user, $discordUser->token);
+        $request->session()->regenerate();
+
+        return 'linked';
+    }
+
+    private function signInWithDiscord(Request $request, object $discordUser): string
+    {
+        $user = User::where('discord_id', $discordUser->getId())->first();
+
+        if (! $user) {
+            $email = $discordUser->getEmail();
+            $user = $email ? User::where('email', $email)->first() : null;
+
+            if (! $user) {
+                return 'no-account';
+            }
+
+            if (($discordUser->getRaw()['verified'] ?? false) !== true) {
+                return 'email-unverified';
+            }
+
+            if ($user->discord_id) {
+                return 'account-conflict';
+            }
+
+            $this->updateUser($user, $discordUser);
+            $this->checkMembership($user, $discordUser->token);
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return 'signed-in';
+    }
+
+    private function redirectWithOutcome(string $outcome): RedirectResponse
+    {
+        return redirect('/?discord_oauth='.$outcome);
     }
 
     protected function updateUser($user, $discordUser): void
@@ -169,6 +236,8 @@ class OAuthController extends Controller
     public function revoke(Request $request): JsonResponse
     {
         $user = $request->user();
+
+        abort_unless($user, 401);
 
         if (! $user->password) {
             return response()->json([

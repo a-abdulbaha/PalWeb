@@ -184,7 +184,7 @@ const sendLink = async () => {
                     <button
                         type="button"
                         :disabled="startingDiscordAuth"
-                        @click="startDiscordAuth"
+                        @click="startDiscordAuth()"
                     >
                         {{ $t('modals.sign-in.discord') }}
                     </button>

@@ -16,13 +16,15 @@ export function useAuth() {
     const startingDiscordAuth = ref(false);
     const revokingDiscord = ref(false);
 
-    const startDiscordAuth = async () => {
+    const startDiscordAuth = async (intent = 'sign-in') => {
         if (startingDiscordAuth.value) return;
 
         startingDiscordAuth.value = true;
 
         try {
-            const { data } = await axios.get('/api/auth/discord');
+            const { data } = await axios.get('/api/auth/discord', {
+                params: {intent},
+            });
 
             if (data.redirect_url) {
                 window.location.href = data.redirect_url;

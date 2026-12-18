@@ -1562,11 +1562,19 @@
     "created": "¡:thing creado con éxito!",
     "updated": "¡:thing actualizado con éxito!",
     "deleted": "¡:thing eliminado con éxito!",
-    "oauth.discord.already-linked": "Tu cuenta de Discord ya está vinculada.",
-    "oauth.discord.link-success": "¡Se conectó tu cuenta a Discord con éxito!",
-    "oauth.discord.link-canceled": "Cancelaste el proceso de autenticación con Discord.",
-    "oauth.discord.no-linked-account": "No pudimos iniciar sesión porque no hay ninguna cuenta de PalWeb vinculada a la cuenta de Discord proporcionada o que tenga el mismo correo electrónico. Inicia sesión normalmente primero y vincula tu cuenta de Discord antes de intentar iniciar sesión de esta manera.",
-    "oauth.discord.auth-failed": "No se pudo autenticar con Discord.",
+    "oauth": {
+        "discord": {
+            "already-linked": "Tu cuenta de Discord ya está vinculada.",
+            "link-success": "¡Se conectó tu cuenta a Discord con éxito!",
+            "link-canceled": "Cancelaste el proceso de autenticación con Discord.",
+            "signed-in": "Has iniciado sesión con Discord.",
+            "email-unverified": "Discord no ha verificado esta dirección de correo. Inicia sesión en PalWeb y vincula Discord desde los ajustes de tu cuenta.",
+            "email-conflict": "Esta cuenta de Discord ya está vinculada a otra cuenta, o su correo coincide con una cuenta que no se puede vincular de forma segura. Inicia sesión en la cuenta correcta de PalWeb y vincula Discord desde los ajustes.",
+            "invalid-state": "Esta solicitud de inicio de sesión con Discord caducó o no se pudo verificar. Inténtalo de nuevo.",
+            "no-linked-account": "No pudimos iniciar sesión porque no hay ninguna cuenta de PalWeb vinculada a la cuenta de Discord proporcionada o que tenga el mismo correo electrónico. Inicia sesión normalmente primero y vincula tu cuenta de Discord antes de intentar iniciar sesión de esta manera.",
+            "auth-failed": "No se pudo autenticar con Discord."
+        }
+    },
     "oauth.discord.no-password": "No has establecido una contraseña todavía. No puedes desconectarte de Discord hasta que hayas establecido una contraseña en PalWeb. Establece una contraseña primero y luego inténtalo de nuevo.",
     "oauth.discord.no-token": "No se pudo desconectar la cuenta de Discord. No se encontró ningún token de Discord.",
     "oauth.discord.connection-failed": "No se pudo desconectar la cuenta de Discord. No se pudo establecer la conexión con Discord.",

@@ -13,7 +13,7 @@ Route::prefix('/auth')->group(function () {
     Route::prefix('/discord')->controller(OAuthController::class)->group(function () {
         Route::get('/', 'redirect');
         Route::get('/callback', 'callback');
-        Route::post('/revoke', 'revoke');
+        Route::post('/revoke', 'revoke')->middleware('auth:sanctum');
     });
 
     Route::middleware(['guest'])->group(function () {
