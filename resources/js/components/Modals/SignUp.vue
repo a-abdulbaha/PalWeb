@@ -8,6 +8,8 @@ import {useUserStore} from "../../stores/UserStore.js";
 import {syncCsrfToken} from "../../utils/csrfToken.js";
 import {useI18n} from "vue-i18n";
 import {useRouter} from "vue-router";
+import {Capacitor} from '@capacitor/core';
+import {storeNativeAuthToken} from '../../http.js';
 import i18n from "../../i18n.js";
 import {
     flushUserInterfacePreferenceSync,
@@ -49,7 +51,11 @@ const signUp = async () => {
 
     try {
         const {data} = await axios.post('/api/auth/signup', payload());
-        syncCsrfToken(data.csrf_token);
+        if (Capacitor.isNativePlatform()) {
+            await storeNativeAuthToken(data.token);
+        } else {
+            syncCsrfToken(data.csrf_token);
+        }
 
         UserStore.setUser(data.user);
         reconcileUserInterfacePreferencesWithUser(i18n, data.user);

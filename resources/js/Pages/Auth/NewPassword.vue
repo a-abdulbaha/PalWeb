@@ -3,6 +3,8 @@ import {useForm} from '../../composables/useForm.js';
 import {useUserStore} from '../../stores/UserStore.js';
 import {computed, ref} from 'vue';
 import {useRouter} from 'vue-router';
+import {Capacitor} from '@capacitor/core';
+import {storeNativeAuthToken} from '../../http.js';
 
 const router = useRouter();
 const UserStore = useUserStore();
@@ -42,6 +44,22 @@ const setNewPassword = async () => {
             : await axios.patch('/api/auth/change-password', payload());
 
         if (data.success) {
+            if (Capacitor.isNativePlatform() && !UserStore.isUser) {
+                await storeNativeAuthToken(data.token);
+                UserStore.setUser(data.user);
+
+                router.push({
+                    name: 'users.show',
+                    params: {userUsername: data.user.username},
+                });
+
+                Notifier.notify({
+                    key: 'pages.users.new-password.notifications.password-set-success',
+                });
+
+                return;
+            }
+
             router.push({
                 name: 'users.show',
                 params: { userUsername: UserStore.user.username },

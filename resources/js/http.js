@@ -80,6 +80,7 @@ function bootstrapAxios() {
         config.withXSRFToken = false;
         config.headers.delete('X-CSRF-TOKEN');
         config.headers.delete('X-XSRF-TOKEN');
+        config.headers.set('X-Native-App', '1');
 
         if (config.url !== '/api/auth/native/signin' && nativeAuthToken) {
             config.headers.set('Authorization', `Bearer ${nativeAuthToken}`);

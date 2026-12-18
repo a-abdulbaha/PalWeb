@@ -27,6 +27,22 @@ class RegisteredUserController extends Controller
 
         event(new Registered($user));
 
+        if ($request->header('X-Native-App') === '1') {
+            $token = $user->createToken(
+                'native-app',
+                ['*'],
+                now()->addMinutes(config('sanctum.expiration')),
+            );
+
+            $nativeUser = $user->withAccessToken($token->accessToken);
+            $request->setUserResolver(fn () => $nativeUser);
+
+            return response()->json([
+                'user' => new UserAuthResource($nativeUser),
+                'token' => $token->plainTextToken,
+            ]);
+        }
+
         Auth::login($user);
 
         return response()->json([

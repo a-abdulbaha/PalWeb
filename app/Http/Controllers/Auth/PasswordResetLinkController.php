@@ -11,13 +11,13 @@ class PasswordResetLinkController extends Controller
 {
     public function store(StorePasswordResetLinkRequest $request): JsonResponse
     {
-        $status = Password::sendResetLink(
+        Password::sendResetLink(
             $request->only('email')
         );
 
         return response()->json([
-            'success' => $status === Password::RESET_LINK_SENT,
-            'status' => $status,
+            'success' => true,
+            'status' => Password::RESET_LINK_SENT,
         ]);
     }
 }

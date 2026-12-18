@@ -8,6 +8,8 @@ import Pusher from 'pusher-js';
 import {registerSW} from 'virtual:pwa-register';
 import 'vue3-carousel/dist/carousel.css';
 import {useUserStore} from './stores/UserStore.js';
+import {App as CapacitorApp} from '@capacitor/app';
+import {Capacitor} from '@capacitor/core';
 import {bootstrapHttp, nativeAuthExpiredEvent} from './http.js';
 import {
     flushUserInterfacePreferenceSync,
@@ -38,6 +40,31 @@ registerSW({
 });
 
 const pinia = createPinia();
+
+// TODO: extract to native app helper?
+const handleNativeResetLink = async (rawUrl) => {
+    if (!Capacitor.isNativePlatform() || !rawUrl) {
+        return;
+    }
+
+    try {
+        const url = new URL(rawUrl);
+
+        if (url.hostname !== 'palweb.app' || !/^\/reset-password\/[^/]+\/?$/.test(url.pathname)) {
+            return;
+        }
+
+        await router.isReady();
+        router.replace({path: url.pathname.replace(/\/$/, ''), query: Object.fromEntries(url.searchParams)});
+    } catch (error) {
+        console.error('Failed to handle native password reset link:', error);
+    }
+};
+
+if (Capacitor.isNativePlatform()) {
+    CapacitorApp.addListener('appUrlOpen', ({url}) => handleNativeResetLink(url));
+    CapacitorApp.getLaunchUrl().then((launch) => handleNativeResetLink(launch?.url));
+}
 
 window.addEventListener(nativeAuthExpiredEvent, () => {
     useUserStore(pinia).clearUser();
