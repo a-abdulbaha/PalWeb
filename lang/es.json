@@ -999,6 +999,20 @@
         }
     },
     "pages": {
+        "auth": {
+            "native-oauth": {
+                "title": "Autenticación de Discord",
+                "handoff": "Discord autorizó PalWeb. Si la aplicación no se abrió, abre PalWeb en tu dispositivo para terminar de iniciar sesión o vincular tu cuenta.",
+                "cancelled": "Cancelaste la autenticación de Discord. Puedes volver a la aplicación PalWeb.",
+                "no-account": "No existe una cuenta PalWeb para esta cuenta de Discord. No se pueden crear cuentas nuevas mediante Discord.",
+                "email-unverified": "Discord no ha verificado este correo. Inicia sesión en PalWeb y vincula Discord desde los ajustes de tu cuenta.",
+                "account-conflict": "Esta cuenta de Discord ya está vinculada en otro lugar, o su correo coincide con una cuenta que no se puede vincular de forma segura.",
+                "already-linked": "Tu cuenta de PalWeb ya tiene una cuenta de Discord vinculada.",
+                "invalid-state": "Esta solicitud de inicio de sesión con Discord caducó o no se pudo verificar. Inténtalo de nuevo.",
+                "failed": "No se pudo completar la autenticación de Discord.",
+                "return-home": "Volver a PalWeb"
+            }
+        },
         "common": {
             "index": "índice",
             "loading": "Cargando {model}...",

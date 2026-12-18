@@ -45,6 +45,18 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+Route::get('/auth/discord/complete', function () {
+    return response()->view('layouts.app')
+        ->header('Referrer-Policy', 'no-referrer')
+        ->header('Cache-Control', 'no-store');
+});
+
+Route::get('/reset-password/{token}', function () {
+    return response()->view('layouts.app')
+        ->header('Referrer-Policy', 'no-referrer')
+        ->header('Cache-Control', 'no-store');
+})->name('password.reset');
+
 Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     Route::get('/home', [HomeController::class, 'index']);
     Route::get('/csrf-token', fn () => response()->json(['csrfToken' => csrf_token()]));

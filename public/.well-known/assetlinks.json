@@ -1,0 +1,14 @@
+[
+    {
+        "relation": [
+            "delegate_permission/common.handle_all_urls"
+        ],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "app.palweb",
+            "sha256_cert_fingerprints": [
+                "5D:E7:42:2A:B1:C6:0C:AE:3C:81:CC:DC:E2:41:48:86:51:CC:2C:7B:97:B5:C7:CB:F6:93:4D:29:54:E0:BF:7F"
+            ]
+        }
+    }
+]

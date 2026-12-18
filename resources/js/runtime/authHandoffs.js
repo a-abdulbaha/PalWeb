@@ -1,6 +1,7 @@
 import {App as CapacitorApp} from '@capacitor/app';
+import {Browser} from '@capacitor/browser';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
-import {nativeAuthExpiredEvent} from '../http.js';
+import {nativeAuthExpiredEvent, storeNativeAuthToken} from '../http.js';
 import {useNotificationStore} from '../stores/NotificationStore.js';
 import {useUserStore} from '../stores/UserStore.js';
 
@@ -54,7 +55,61 @@ function isEmailVerificationUrl(url) {
         && url.searchParams.has('signature');
 }
 
+function isDiscordCompletionUrl(url) {
+    return url.pathname === '/auth/discord/complete';
+}
+
 export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
+    const handledDiscordHandoffs = new Set();
+
+    const handleNativeDiscordCompletion = async (url) => {
+        if (!isDiscordCompletionUrl(url)) {
+            return false;
+        }
+
+        await Browser.close().catch(() => {});
+
+        const completionParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+        const handoff = completionParams.get('handoff');
+        let outcome = completionParams.get('outcome');
+
+        if (handoff) {
+            if (handledDiscordHandoffs.has(handoff)) {
+                return true;
+            }
+            handledDiscordHandoffs.add(handoff);
+
+            try {
+                await httpReady;
+                const {data} = await axios.post('/api/auth/discord/native/complete', {handoff});
+                await storeNativeAuthToken(data.token);
+                useUserStore(pinia).setUser(data.user || null);
+                outcome = data.outcome;
+            } catch (error) {
+                outcome = error?.response?.data?.outcome || 'failed';
+                console.error('Failed to finish native Discord authentication:', error?.response?.status ?? error?.message);
+            }
+        }
+
+        const discordOutcomeMessages = {
+            linked: ['oauth.discord.link-success', 'success'],
+            'signed-in': ['oauth.discord.signed-in', 'success'],
+            cancelled: ['oauth.discord.link-canceled', 'warning'],
+            'no-account': ['oauth.discord.no-linked-account', 'warning'],
+            'email-unverified': ['oauth.discord.email-unverified', 'warning'],
+            'account-conflict': ['oauth.discord.email-conflict', 'warning'],
+            'already-linked': ['oauth.discord.already-linked', 'info'],
+            'invalid-state': ['oauth.discord.invalid-state', 'error'],
+            failed: ['oauth.discord.auth-failed', 'error'],
+        };
+        const notification = discordOutcomeMessages[outcome] || discordOutcomeMessages.failed;
+        notify(pinia, i18n, notification[0], notification[1]);
+
+        await router.replace({name: 'homepage'});
+
+        return true;
+    };
+
     const handlePasswordResetUrl = async (url) => {
         if (!isPasswordResetUrl(url)) {
             return;
@@ -100,6 +155,10 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
         }
 
         try {
+            if (await handleNativeDiscordCompletion(url)) {
+                return;
+            }
+
             await handlePasswordResetUrl(url);
             await handleEmailVerificationUrl(url);
         } catch (error) {

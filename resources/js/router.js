@@ -59,6 +59,7 @@ const WikiEdit = () => import('./Pages/Wiki/Edit.vue');
 const Home = () => import('./Pages/Home.vue');
 const Subscription = () => import('./Pages/Auth/Subscription.vue');
 const NewPassword = () => import('./Pages/Auth/NewPassword.vue');
+const NativeOAuthComplete = () => import('./Pages/Auth/NativeOAuthComplete.vue');
 const ErrorPage = () => import('./Pages/Error.vue');
 const ThemeTesting = () => import('./Pages/ThemeTesting.vue');
 const FeaturedTerm = () => import('./Pages/FeaturedTerm.vue');
@@ -94,6 +95,15 @@ const router = createRouter({
             meta: {
                 title: 'Error',
                 section: 'community',
+            },
+        },
+        {
+            path: '/auth/discord/complete',
+            name: 'native-oauth-complete',
+            component: NativeOAuthComplete,
+            meta: {
+                title: 'Discord Authentication',
+                section: 'account',
             },
         },
         {

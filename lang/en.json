@@ -999,6 +999,20 @@
         }
     },
     "pages": {
+        "auth": {
+            "native-oauth": {
+                "title": "Discord authentication",
+                "handoff": "Discord authorized PalWeb. If the app did not open, open PalWeb on your device to finish signing in or linking your account.",
+                "cancelled": "Discord authentication was canceled. You can return to the PalWeb app.",
+                "no-account": "There is no existing PalWeb account for this Discord account. New accounts cannot be created through Discord sign-in.",
+                "email-unverified": "Discord has not verified this email address. Sign in to PalWeb and link Discord from your account settings.",
+                "account-conflict": "This Discord account is already linked elsewhere, or its email matches an account that cannot be linked safely.",
+                "already-linked": "Your PalWeb account already has a Discord account linked.",
+                "invalid-state": "This Discord sign-in request expired or could not be verified. Please try again.",
+                "failed": "Discord authentication could not be completed.",
+                "return-home": "Return to PalWeb"
+            }
+        },
         "common": {
             "index": "index",
             "loading": "Loading {model}...",

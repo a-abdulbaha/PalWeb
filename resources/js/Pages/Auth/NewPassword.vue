@@ -5,8 +5,10 @@ import {computed, ref} from 'vue';
 import {useRouter} from 'vue-router';
 import {Capacitor} from '@capacitor/core';
 import {storeNativeAuthToken} from '../../http.js';
+import {useNotifier} from '../../composables/useNotifier.js';
 
 const router = useRouter();
+const Notifier = useNotifier();
 const UserStore = useUserStore();
 
 const props = defineProps({

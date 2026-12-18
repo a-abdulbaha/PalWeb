@@ -1,5 +1,6 @@
 import {ref} from 'vue';
 import {useRouter} from 'vue-router';
+import {Browser} from '@capacitor/browser';
 import {useUserStore} from '../stores/UserStore.js';
 import {useNotifier} from './useNotifier.js';
 import {syncCsrfToken} from '../utils/csrfToken.js';
@@ -22,12 +23,17 @@ export function useAuth() {
         startingDiscordAuth.value = true;
 
         try {
-            const { data } = await axios.get('/api/auth/discord', {
+            const native = isNativeApp();
+            const { data } = await axios.get(native ? '/api/auth/discord/native' : '/api/auth/discord', {
                 params: {intent},
             });
 
             if (data.redirect_url) {
-                window.location.href = data.redirect_url;
+                if (native) {
+                    await Browser.open({url: data.redirect_url});
+                } else {
+                    window.location.href = data.redirect_url;
+                }
                 return;
             }
 

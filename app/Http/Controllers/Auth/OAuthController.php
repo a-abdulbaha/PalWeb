@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -19,6 +20,8 @@ use Laravel\Socialite\Two\InvalidStateException;
 class OAuthController extends Controller
 {
     private const TRANSACTIONS_SESSION_KEY = 'discord_oauth_transactions';
+    private const NATIVE_STATE_CACHE_PREFIX = 'discord-native-oauth-state:';
+    private const NATIVE_HANDOFF_CACHE_PREFIX = 'discord-native-oauth-handoff:';
 
     public function redirect(Request $request): JsonResponse
     {
@@ -113,9 +116,21 @@ class OAuthController extends Controller
         }
 
         try {
-            $outcome = $transaction['intent'] === 'link'
-                ? $this->linkDiscordAccount($request, $transaction, $discordUser)
-                : $this->signInWithDiscord($request, $discordUser);
+            $result = $this->resolveDiscordAccount(
+                $transaction['intent'],
+                $transaction['intent'] === 'link' ? $request->user() : null,
+                $discordUser,
+            );
+
+            $outcome = $result['outcome'];
+
+            if ($outcome === 'signed-in') {
+                Auth::login($result['user']);
+            }
+
+            if (in_array($outcome, ['linked', 'signed-in'], true)) {
+                $request->session()->regenerate();
+            }
         } catch (\Throwable $e) {
             Log::warning('Discord OAuth account resolution failed.', ['exception' => $e::class]);
             $outcome = 'failed';
@@ -124,33 +139,170 @@ class OAuthController extends Controller
         return $this->redirectWithOutcome($outcome);
     }
 
-    private function linkDiscordAccount(Request $request, array $transaction, object $discordUser): string
+    public function nativeRedirect(Request $request): JsonResponse
     {
+        abort_unless($request->header('X-Native-App') === '1', 403);
+
+        $intent = $request->query('intent', 'sign-in');
+
+        if (! in_array($intent, ['sign-in', 'link'], true)) {
+            return response()->json(['success' => false, 'message' => __('oauth.discord.auth-failed')], 422);
+        }
+
         $user = $request->user();
 
-        if (! $user || $user->id !== ($transaction['user_id'] ?? null)) {
-            return 'account-conflict';
+        if ($intent === 'link' && ! $user) {
+            return response()->json(['success' => false, 'message' => __('auth.failed')], 401);
         }
 
-        if ($user->discord_id) {
-            return 'already-linked';
+        if ($intent === 'link' && $user->discord_id) {
+            return response()->json(['success' => false, 'message' => __('oauth.discord.already-linked')], 409);
         }
 
-        $discordOwner = User::where('discord_id', $discordUser->getId())->first();
+        $redirectUri = config('services.discord.native_redirect');
+        abort_if(! is_string($redirectUri) || $redirectUri === '', 500, 'Native Discord redirect URI is not configured.');
 
-        if ($discordOwner && $discordOwner->isNot($user)) {
-            return 'account-conflict';
-        }
+        $state = bin2hex(random_bytes(32));
+        $provider = Socialite::driver('discord')
+            ->redirectUrl($redirectUri)
+            ->stateless()
+            ->with(['state' => $state])
+            ->scopes(['identify', 'email', 'guilds']);
 
-        $this->updateUser($user, $discordUser);
-        $this->checkMembership($user, $discordUser->token);
-        $request->session()->regenerate();
+        $authorizationUrl = $provider->redirect()->getTargetUrl();
 
-        return 'linked';
+        Cache::put($this->nativeStateCacheKey($state), [
+            'intent' => $intent,
+            'user_id' => $intent === 'link' ? $user->id : null,
+            'created_at' => now()->timestamp,
+        ], now()->addMinutes(10));
+
+        return response()->json([
+            'success' => true,
+            'redirect_url' => $authorizationUrl,
+        ]);
     }
 
-    private function signInWithDiscord(Request $request, object $discordUser): string
+    public function nativeCallback(Request $request): RedirectResponse
     {
+        $state = $request->query('state');
+
+        if (! is_string($state)
+            || ! preg_match('/^[a-f0-9]{64}$/', $state)
+            || $request->query('iss') !== 'https://discord.com') {
+            return $this->redirectToNativeCompletion('invalid-state');
+        }
+
+        $transaction = $this->pullOneTimeCacheEntry($this->nativeStateCacheKey($state));
+
+        if (! is_array($transaction)
+            || ! in_array($transaction['intent'] ?? null, ['sign-in', 'link'], true)
+            || ($transaction['created_at'] ?? 0) < now()->subMinutes(10)->timestamp) {
+            return $this->redirectToNativeCompletion('invalid-state');
+        }
+
+        if ($request->has('error')) {
+            return $this->redirectToNativeCompletion(
+                $request->query('error') === 'access_denied' ? 'cancelled' : 'failed',
+            );
+        }
+
+        try {
+            $discordUser = Socialite::driver('discord')
+                ->redirectUrl(config('services.discord.native_redirect'))
+                ->stateless()
+                ->user();
+
+            $initiatingUser = $transaction['intent'] === 'link'
+                ? User::find($transaction['user_id'] ?? null)
+                : null;
+
+            $result = $this->resolveDiscordAccount($transaction['intent'], $initiatingUser, $discordUser);
+        } catch (\Throwable $e) {
+            Log::warning('Native Discord OAuth callback failed.', ['exception' => $e::class]);
+
+            return $this->redirectToNativeCompletion('failed');
+        }
+
+        if (! in_array($result['outcome'], ['linked', 'signed-in'], true)) {
+            return $this->redirectToNativeCompletion($result['outcome']);
+        }
+
+        $handoff = bin2hex(random_bytes(32));
+        Cache::put($this->nativeHandoffCacheKey($handoff), [
+            'user_id' => $result['user']->id,
+            'intent' => $transaction['intent'],
+        ], now()->addMinutes(3));
+
+        return $this->redirectToNativeCompletion(null, $handoff);
+    }
+
+    public function completeNative(Request $request): JsonResponse
+    {
+        abort_unless($request->header('X-Native-App') === '1', 403);
+
+        $validated = $request->validate([
+            'handoff' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
+        ]);
+
+        $handoff = $this->pullOneTimeCacheEntry($this->nativeHandoffCacheKey($validated['handoff']));
+
+        if (! is_array($handoff) || ! in_array($handoff['intent'] ?? null, ['sign-in', 'link'], true)) {
+            return response()->json([
+                'success' => false,
+                'outcome' => 'invalid-state',
+                'message' => __('oauth.discord.invalid-state'),
+            ], 410);
+        }
+
+        $user = User::find($handoff['user_id'] ?? null);
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'outcome' => 'failed',
+                'message' => __('oauth.discord.auth-failed'),
+            ], 410);
+        }
+
+        $token = $user->createToken(
+            'native-app',
+            ['*'],
+            now()->addMinutes(config('sanctum.expiration')),
+        );
+        $authenticatedUser = $user->withAccessToken($token->accessToken);
+
+        return response()->json([
+            'success' => true,
+            'outcome' => $handoff['intent'] === 'link' ? 'linked' : 'signed-in',
+            'token' => $token->plainTextToken,
+            'user' => new UserAuthResource($authenticatedUser),
+        ]);
+    }
+
+    private function resolveDiscordAccount(string $intent, ?User $initiatingUser, object $discordUser): array
+    {
+        if ($intent === 'link') {
+            if (! $initiatingUser) {
+                return ['outcome' => 'account-conflict', 'user' => null];
+            }
+
+            if ($initiatingUser->discord_id) {
+                return ['outcome' => 'already-linked', 'user' => null];
+            }
+
+            $discordOwner = User::where('discord_id', $discordUser->getId())->first();
+
+            if ($discordOwner && $discordOwner->isNot($initiatingUser)) {
+                return ['outcome' => 'account-conflict', 'user' => null];
+            }
+
+            $this->updateUser($initiatingUser, $discordUser);
+            $this->checkMembership($initiatingUser, $discordUser->token);
+
+            return ['outcome' => 'linked', 'user' => $initiatingUser->fresh()];
+        }
+
         $user = User::where('discord_id', $discordUser->getId())->first();
 
         if (! $user) {
@@ -158,25 +310,48 @@ class OAuthController extends Controller
             $user = $email ? User::where('email', $email)->first() : null;
 
             if (! $user) {
-                return 'no-account';
+                return ['outcome' => 'no-account', 'user' => null];
             }
 
             if (($discordUser->getRaw()['verified'] ?? false) !== true) {
-                return 'email-unverified';
+                return ['outcome' => 'email-unverified', 'user' => null];
             }
 
             if ($user->discord_id) {
-                return 'account-conflict';
+                return ['outcome' => 'account-conflict', 'user' => null];
             }
 
             $this->updateUser($user, $discordUser);
             $this->checkMembership($user, $discordUser->token);
         }
 
-        Auth::login($user);
-        $request->session()->regenerate();
+        return ['outcome' => 'signed-in', 'user' => $user->fresh()];
+    }
 
-        return 'signed-in';
+    private function nativeStateCacheKey(string $state): string
+    {
+        return self::NATIVE_STATE_CACHE_PREFIX.hash('sha256', $state);
+    }
+
+    private function nativeHandoffCacheKey(string $handoff): string
+    {
+        return self::NATIVE_HANDOFF_CACHE_PREFIX.hash('sha256', $handoff);
+    }
+
+    private function pullOneTimeCacheEntry(string $key): mixed
+    {
+        return Cache::lock($key.':lock', 5)->block(5, fn () => Cache::pull($key));
+    }
+
+    private function redirectToNativeCompletion(?string $outcome, ?string $handoff = null): RedirectResponse
+    {
+        $completionUrl = config('services.discord.native_completion');
+        $fragment = array_filter([
+            'outcome' => $outcome,
+            'handoff' => $handoff,
+        ]);
+
+        return redirect()->away($completionUrl.'#'.http_build_query($fragment));
     }
 
     private function redirectWithOutcome(string $outcome): RedirectResponse

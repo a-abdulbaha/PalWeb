@@ -1,0 +1,25 @@
+{
+    "applinks": {
+        "details": [
+            {
+                "appIDs": [
+                    "<APPLE_TEAM_ID>.app.palweb"
+                ],
+                "components": [
+                    {
+                        "/": "/auth/discord/complete",
+                        "comment": "Open the Discord OAuth completion link in PalWeb"
+                    },
+                    {
+                        "/": "/reset-password/*",
+                        "comment": "Open password reset links in PalWeb"
+                    },
+                    {
+                        "/": "/api/email/verification/*",
+                        "comment": "Open signed email verification links in PalWeb"
+                    }
+                ]
+            }
+        ]
+    }
+}
