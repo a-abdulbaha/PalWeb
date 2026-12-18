@@ -58,6 +58,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             $status = $response->getStatusCode();
 
+            if ($request->is('api/email/verification/*') && ! $request->expectsJson() && in_array($status, [403, 404, 429], true)) {
+                return redirect('/?verification_failed=1');
+            }
+
             if (app()->isProduction() && in_array($status, [500, 503])) {
                 report($exception);
             }

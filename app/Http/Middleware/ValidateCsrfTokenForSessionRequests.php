@@ -11,6 +11,17 @@ use Laravel\Sanctum\Sanctum;
 
 class ValidateCsrfTokenForSessionRequests extends ValidateCsrfToken
 {
+    private const NATIVE_WEBVIEW_ORIGINS = [
+        'capacitor://localhost',
+        'https://localhost',
+    ];
+
+    private const NATIVE_GUEST_AUTH_ROUTES = [
+        'api/auth/signup',
+        'api/auth/forgot-password',
+        'api/auth/reset-password',
+    ];
+
     public function __construct(
         \Illuminate\Contracts\Foundation\Application $app,
         \Illuminate\Contracts\Encryption\Encrypter $encrypter,
@@ -21,11 +32,23 @@ class ValidateCsrfTokenForSessionRequests extends ValidateCsrfToken
 
     public function handle($request, Closure $next)
     {
-        if ($request instanceof Request && $this->hasValidBearerTokenForSanctumRoute($request)) {
+        if ($request instanceof Request && (
+            $this->hasValidBearerTokenForSanctumRoute($request)
+            || $this->isNativeGuestAuthRequest($request)
+        )) {
             return $next($request);
         }
 
         return parent::handle($request, $next);
+    }
+
+    private function isNativeGuestAuthRequest(Request $request): bool
+    {
+        return $request->isMethod('POST')
+            && in_array($request->path(), self::NATIVE_GUEST_AUTH_ROUTES, true)
+            && $request->header('X-Native-App') === '1'
+            && in_array($request->headers->get('Origin'), self::NATIVE_WEBVIEW_ORIGINS, true)
+            && $request->expectsJson();
     }
 
     private function hasValidBearerTokenForSanctumRoute(Request $request): bool

@@ -50,6 +50,12 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     Route::get('/csrf-token', fn () => response()->json(['csrfToken' => csrf_token()]));
     Route::post('/language/{lang}', [LanguageController::class, 'store']);
 
+    Route::prefix('/email')->controller(EmailVerificationController::class)->group(function () {
+        Route::get('/verification/{id}/{hash}', 'verify')
+            ->middleware(['signed', 'throttle:6,1'])
+            ->name('verification.verify');
+    });
+
     Route::prefix('/terms')->controller(TermController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('/random', 'random');
@@ -119,9 +125,6 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
                 'message' => 'Email verification is required.',
             ], 403))->name('verification.notice');
             Route::post('/verification/link', 'link')->middleware('throttle:6,1')->name('verification.send');
-            Route::get('/verification/{id}/{hash}', 'verify')
-                ->middleware(['signed', 'throttle:6,1'])
-                ->name('verification.verify');
         });
 
         Route::prefix('/users')->group(function () {

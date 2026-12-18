@@ -991,6 +991,8 @@
             "resend-link": "Reenviar Enlace",
             "notifications": {
                 "already-verified": "¡Tu correo electrónico ya está verificado!",
+                "email-verified": "¡Tu correo electrónico ha sido verificado!",
+                "email-verification-failed": "Este enlace de verificación no es válido o ha caducado.",
                 "link-sent": "Enlace de verificación enviado a tu correo electrónico.",
                 "link-sent-error": "No se pudo enviar el enlace de verificación. Inténtalo de nuevo más tarde."
             }
