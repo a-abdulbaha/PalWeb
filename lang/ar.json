@@ -42,6 +42,9 @@
                 "subtitle": "للمعلّمين فقط"
             },
             "my-admin": "للإدارة",
+            "push-private-notification": "إرسال إشعار خاصّ",
+            "private-notification": "هذا إشعار على قناة خاصّة.",
+            "private-notification-failed": "تعذّر طلب الإشعار الخاصّ.",
             "send-mail": "إرسال بريد إلكترونيّ",
             "view-feedback": "مشاهدة التغذية الراجعة",
             "admin-actions": {

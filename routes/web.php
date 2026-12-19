@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\UserNotificationSent;
 use App\Http\Controllers\Academy\ActivityController;
 use App\Http\Controllers\Academy\DialogController;
 use App\Http\Controllers\Academy\LessonController;
@@ -335,6 +336,13 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
 
         Route::middleware(['admin'])->group(function () {
             Route::prefix('/admin')->group(function () {
+                Route::post('/private-notification', function (Illuminate\Http\Request $request) {
+                    UserNotificationSent::dispatch($request->user()->id, [
+                        'key' => 'nav.sidebar.private-notification',
+                    ]);
+
+                    return response()->noContent();
+                });
                 Route::post('/email', [EmailAnnouncementController::class, 'store']);
                 Route::get('/toggle-view/{role?}', [UserController::class, 'toggleView']);
             });

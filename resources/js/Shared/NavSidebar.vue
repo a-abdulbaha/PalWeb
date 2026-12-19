@@ -12,7 +12,9 @@ import SendFeedback from '../components/Modals/SendFeedback.vue';
 import SendMail from '../components/Modals/SendMail.vue';
 import {useI18n} from 'vue-i18n';
 import {useAuth} from '../composables/useAuth.js';
+import {useNotifier} from '../composables/useNotifier.js';
 
+const Notifier = useNotifier();
 const { locale } = useI18n();
 const router = useRouter();
 const currentRoute = useRoute();
@@ -55,6 +57,21 @@ const navigateOrPrompt = (page) => {
 
     } else {
         NavigationStore.showSignIn = true;
+    }
+};
+
+const sendingPrivateNotification = ref(false);
+
+const pushPrivateNotification = async () => {
+    if (sendingPrivateNotification.value) return;
+
+    sendingPrivateNotification.value = true;
+    try {
+        await axios.post('/api/admin/private-notification');
+    } catch {
+        Notifier.notify({key: 'nav.sidebar.private-notification-failed', type: 'error'});
+    } finally {
+        sendingPrivateNotification.value = false;
     }
 };
 
@@ -329,6 +346,9 @@ onMounted(() => {
                 <div v-if="UserStore.isSuperuser" class="nav-user-menu">
                     <div class="nav-user-menu-head">{{ $t('nav.sidebar.my-admin') }}</div>
                     <div class="nav-user-menu-items">
+                        <button :disabled="sendingPrivateNotification" @click="pushPrivateNotification">
+                            {{ $t('nav.sidebar.push-private-notification') }}
+                        </button>
                         <button @click="showSendMail = true">{{ $t('nav.sidebar.send-mail') }}</button>
                         <RouterLink :to="{ name: 'feedback.index' }">{{ $t('nav.sidebar.view-feedback') }}</RouterLink>
 

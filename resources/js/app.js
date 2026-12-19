@@ -9,6 +9,7 @@ import {registerSW} from 'virtual:pwa-register';
 import 'vue3-carousel/dist/carousel.css';
 import {useUserStore} from './stores/UserStore.js';
 import {bootstrapHttp} from './http.js';
+import {isNativeApp} from './utils/nativeAuthToken.js';
 import {initializeAuthHandoffs} from './runtime/authHandoffs.js';
 import {
     flushUserInterfacePreferenceSync,
@@ -81,6 +82,19 @@ const bootstrapCurrentUser = async () => {
 window.Pusher = Pusher;
 window.Echo = new Echo({
     broadcaster: 'reverb',
+    ...(isNativeApp() && {
+        channelAuthorization: {
+            customHandler({socketId, channelName}, callback) {
+                window.axios.post('/api/broadcasting/auth', {
+                    socket_id: socketId,
+                    channel_name: channelName,
+                }).then(
+                    ({data}) => callback(null, data),
+                    (error) => callback(error, null),
+                );
+            },
+        },
+    }),
     key: import.meta.env.VITE_REVERB_APP_KEY,
     wsHost: import.meta.env.VITE_REVERB_HOST,
     wsPort: import.meta.env.VITE_REVERB_PORT ?? 80,

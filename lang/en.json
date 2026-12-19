@@ -42,6 +42,9 @@
                 "subtitle": "for Teachers only"
             },
             "my-admin": "myAdmin",
+            "push-private-notification": "Push Private Notification",
+            "private-notification": "This is a notification on a private channel.",
+            "private-notification-failed": "Could not request a private notification.",
             "send-mail": "Send Mail",
             "view-feedback": "View Feedback",
             "admin-actions": {

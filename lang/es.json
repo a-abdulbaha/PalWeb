@@ -42,6 +42,9 @@
                 "subtitle": "solo para Profesores"
             },
             "my-admin": "miAdmin",
+            "push-private-notification": "Enviar notificación privada",
+            "private-notification": "Esta es una notificación en un canal privado.",
+            "private-notification-failed": "No se pudo solicitar la notificación privada.",
             "send-mail": "Enviar Mail",
             "view-feedback": "Ver Feedback",
             "admin-actions": {

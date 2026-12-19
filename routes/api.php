@@ -3,7 +3,11 @@
 use App\Http\Controllers\DiscordController;
 use App\Http\Controllers\Auth\NativeTokenSessionController;
 use App\Http\Controllers\Auth\OAuthController;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])
+    ->middleware('auth:sanctum');
 
 Route::post('/auth/native/signin', [NativeTokenSessionController::class, 'store']);
 
