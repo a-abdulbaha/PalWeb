@@ -34,8 +34,8 @@ export const useUserStore = defineStore('UserStore', () => {
         setUser(null);
     };
 
-    const fetchCurrentUser = async () => {
-        if (hasFetchedCurrentUser.value) {
+    const fetchCurrentUser = async ({force = false, signal} = {}) => {
+        if (!force && hasFetchedCurrentUser.value) {
             return user.value;
         }
 
@@ -46,8 +46,12 @@ export const useUserStore = defineStore('UserStore', () => {
         currentUserRequest = (async () => {
             try {
                 const version = userVersion;
-                const {data} = await axios.get('/api/auth/user');
-                if (version === userVersion) {
+                const {data} = await axios.get('/api/auth/user', {
+                    headers: {'Cache-Control': 'no-cache'},
+                    timeout: 15000,
+                    signal,
+                });
+                if (!signal?.aborted && version === userVersion) {
                     setUser(data.user || null);
                 }
                 return user.value;

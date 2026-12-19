@@ -676,13 +676,17 @@ const router = createRouter({
     ],
 });
 
+export function hasRouteRole(route, store) {
+    return !route.meta.roles || route.meta.roles.some(role =>
+        role === 'pal' ? store.isUser : store.user?.roles?.includes(role)
+    );
+}
+
 router.beforeEach(async (to) => {
     const UserStore = useUserStore();
     const NavigationStore = useNavigationStore();
     const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
-    const requiredRoles = to.matched.reduce((roles, record) => {
-        return record.meta.roles || roles;
-    }, null);
+    const requiredRoles = to.meta.roles;
 
     if ((requiresAuth || requiredRoles) && !UserStore.hasFetchedCurrentUser) {
         try {
@@ -697,20 +701,11 @@ router.beforeEach(async (to) => {
         return false;
     }
 
-    if (requiredRoles && UserStore.isUser) {
-        const hasRole = requiredRoles.some(role => {
-            if (role === 'admin') return UserStore.isAdmin;
-            if (role === 'student') return UserStore.isStudent;
-            if (role === 'pal') return UserStore.isUser;
-            return false;
-        });
-
-        if (!hasRole) {
-            return {
-                name: 'subscription.index',
-                query: { redirected: 'true' },
-            };
-        }
+    if (UserStore.isUser && !hasRouteRole(to, UserStore)) {
+        return {
+            name: 'subscription.index',
+            query: { redirected: 'true' },
+        };
     }
 });
 

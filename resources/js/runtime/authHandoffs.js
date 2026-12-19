@@ -61,7 +61,6 @@ function isDiscordCompletionUrl(url) {
 
 export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscordAuthenticated}) {
     const handledDiscordHandoffs = new Set();
-    let pendingDiscordCompletion = null;
 
     const handleNativeDiscordCompletion = async (completionParams, handoff) => {
         const sessionVersion = getNativeSessionVersion();
@@ -182,13 +181,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
                 const handoff = params.get('handoff');
                 if (handoff && handledDiscordHandoffs.has(handoff)) return;
                 if (handoff) handledDiscordHandoffs.add(handoff);
-                const completion = handleNativeDiscordCompletion(params, handoff);
-                pendingDiscordCompletion = completion;
-                try {
-                    await completion;
-                } finally {
-                    if (pendingDiscordCompletion === completion) pendingDiscordCompletion = null;
-                }
+                await handleNativeDiscordCompletion(params, handoff);
                 return;
             }
 
@@ -258,7 +251,20 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         return {launchReady: Promise.resolve(), dispose: removeAfterEach};
     }
 
-    const handleAppUrlOpen = ({url}) => handleNativeUrl(url);
+    const activeHandoffs = new Set();
+    let recovery = new AbortController();
+    const handleAppUrlOpen = ({url}) => {
+        // Do not let an earlier resume snapshot overwrite a new URL handoff.
+        recovery.abort();
+        recovery = new AbortController();
+        const pending = handleNativeUrl(url);
+        activeHandoffs.add(pending);
+        return pending.finally(() => activeHandoffs.delete(pending));
+    };
+    const waitForHandoffs = async () => {
+        while (activeHandoffs.size) await Promise.allSettled([...activeHandoffs]);
+        return recovery.signal;
+    };
     const appUrlListener = CapacitorApp.addListener('appUrlOpen', handleAppUrlOpen).catch((error) => {
         console.error('Failed to register the native URL listener:', error?.message);
         return null;
@@ -287,5 +293,5 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         await listener?.remove();
     };
 
-    return {launchReady: launchUrl.then(() => pendingDiscordCompletion), dispose};
+    return {launchReady: launchUrl.then(waitForHandoffs), waitForHandoffs, dispose};
 }

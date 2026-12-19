@@ -15,6 +15,7 @@ export const useAcademyStateStore = defineStore('AcademyStateStore', () => {
     const lessonProgress = computed(() => academyState.value?.lesson_progress);
     const unlockedLessons = computed(() => academyState.value?.unlocked_lessons ?? UserStore.user?.unlocked_lessons ?? []);
     const stateVersion = ref(0);
+    let queuedRefresh = null;
 
     const idsMatch = (left, right) => String(left) === String(right);
 
@@ -32,6 +33,7 @@ export const useAcademyStateStore = defineStore('AcademyStateStore', () => {
         stateVersion.value += 1;
         academyState.value = null;
         fetchPromise.value = null;
+        queuedRefresh = null;
         isLoading.value = false;
         hasError.value = false;
     };
@@ -50,7 +52,7 @@ export const useAcademyStateStore = defineStore('AcademyStateStore', () => {
 
         const requestVersion = stateVersion.value;
 
-        const requestPromise = axios.get('/api/academy/state')
+        const requestPromise = axios.get('/api/academy/state', {timeout: 15000, headers: {'Cache-Control': 'no-cache'}})
             .then(({data}) => {
                 if (requestVersion !== stateVersion.value) {
                     return academyState.value;
@@ -83,7 +85,20 @@ export const useAcademyStateStore = defineStore('AcademyStateStore', () => {
     };
 
     const ensureState = () => fetchAcademyState();
-    const refreshState = () => fetchAcademyState({force: true});
+    const refreshState = () => {
+        if (!fetchPromise.value) return fetchAcademyState({force: true});
+
+        // An event during a fetch can describe a newer state than that response.
+        if (!queuedRefresh) {
+            const version = stateVersion.value;
+            queuedRefresh = fetchPromise.value.catch(() => {}).then(() => {
+                if (version !== stateVersion.value) return;
+                queuedRefresh = null;
+                return fetchAcademyState({force: true});
+            });
+        }
+        return queuedRefresh;
+    };
 
     const isCurrentLesson = (lessonId) => {
         return currentLesson.value?.id !== null && idsMatch(currentLesson.value?.id, lessonId);
@@ -98,12 +113,9 @@ export const useAcademyStateStore = defineStore('AcademyStateStore', () => {
     };
 
     watch(
-        () => UserStore.user?.id,
-        (newId, oldId) => {
-            if (newId !== oldId) {
-                resetState();
-            }
-        }
+        [() => UserStore.user?.id, () => UserStore.user?.is_verified && (UserStore.isStudent || UserStore.isAdmin)],
+        resetState,
+        {flush: 'sync'},
     );
 
     return {

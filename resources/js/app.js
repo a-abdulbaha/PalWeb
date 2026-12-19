@@ -10,6 +10,7 @@ import 'vue3-carousel/dist/carousel.css';
 import {useUserStore} from './stores/UserStore.js';
 import {bootstrapHttp} from './http.js';
 import {isNativeApp} from './utils/nativeAuthToken.js';
+import {initializeNativeRecovery} from './runtime/nativeRecovery.js';
 import {initializeAuthHandoffs} from './runtime/authHandoffs.js';
 import {
     flushUserInterfacePreferenceSync,
@@ -68,7 +69,7 @@ const applyUserPreferences = (user) => {
 };
 
 let discordAuthenticated = false;
-const {launchReady} = initializeAuthHandoffs({
+const {launchReady, waitForHandoffs} = initializeAuthHandoffs({
     pinia, router, httpReady, i18n,
     onDiscordAuthenticated(user) {
         discordAuthenticated = true;
@@ -102,7 +103,7 @@ window.Echo = new Echo({
                 window.axios.post('/api/broadcasting/auth', {
                     socket_id: socketId,
                     channel_name: channelName,
-                }).then(
+                }, {timeout: 15000}).then(
                     ({data}) => callback(null, data),
                     (error) => callback(error, null),
                 );
@@ -132,16 +133,19 @@ router.beforeEach((to) => {
     };
 });
 
-window.addEventListener('online', () => {
-    syncUserInterfacePreferences(useUserStore(pinia).user).catch((error) => {
-        console.error('Failed to sync interface preferences:', error);
-    });
-});
-
 createApp(App)
     .use(i18n)
     .use(pinia)
     .use(router)
     .mount('#app');
 
-bootstrapCurrentUser();
+const startup = bootstrapCurrentUser();
+if (native) {
+    initializeNativeRecovery({pinia, router, startup, waitForHandoffs, applyUserPreferences});
+} else {
+    window.addEventListener('online', () => {
+        syncUserInterfacePreferences(useUserStore(pinia).user).catch((error) => {
+            console.error('Failed to sync interface preferences:', error);
+        });
+    });
+}
