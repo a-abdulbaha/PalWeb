@@ -67,7 +67,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json([
+                $payload = [
                     'message' => match ($status) {
                         403 => 'Forbidden',
                         404 => 'Not Found',
@@ -77,7 +77,13 @@ return Application::configure(basePath: dirname(__DIR__))
                         default => $exception->getMessage(),
                     },
                     'status' => $status,
-                ], $status);
+                ];
+
+                if ($exception instanceof \Illuminate\Validation\ValidationException) {
+                    $payload['errors'] = $exception->errors();
+                }
+
+                return response()->json($payload, $status);
             }
 
             if ($status === 419) {

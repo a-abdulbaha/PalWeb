@@ -17,9 +17,23 @@ const isAuthor = computed(() => {
     return UserStore.user?.id === props.model.author.id;
 })
 
-const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-
 const {deleteDeck, copyDeck, copyLink} = useDeck();
+
+const exportDeck = async () => {
+    try {
+        const {data} = await axios.post(`/api/decks/${props.model.id}/export`, {}, {
+            responseType: 'blob',
+        });
+        const url = URL.createObjectURL(data);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${props.model.name || 'deck'}.csv`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+        console.error('Deck Export Failed', error);
+    }
+};
 
 const shareDeck = (event) => {
     event.preventDefault();
@@ -68,18 +82,15 @@ const tooltip = ref(null);
                     {{ $t('actions.common.view-scores') }}
                 </RouterLink>
             </template>
-            <button @click="copyDeck(model)" role="menuitem" tabindex="-1">
+            <button type="button" @click="copyDeck(model)" role="menuitem" tabindex="-1">
                 {{ $t('actions.common.copy', { model: $t('actions.models.deck') }) }}
             </button>
-            <button @click="shareDeck" role="menuitem" tabindex="-1">
+            <button type="button" @click="shareDeck" role="menuitem" tabindex="-1">
                 {{ $t('actions.deck.share-link') }}
             </button>
-            <form :action="`/api/decks/${model.id}/export`" method="POST">
-                <input type="hidden" name="_token" :value="csrfToken">
-                <button type="submit" role="menuitem" tabindex="-1">
-                    {{ $t('actions.deck.export-csv') }}
-                </button>
-            </form>
+            <button type="button" @click="exportDeck" role="menuitem" tabindex="-1">
+                {{ $t('actions.deck.export-csv') }}
+            </button>
         </template>
     </ContextActions>
     <AppTooltip ref="tooltip"/>

@@ -225,7 +225,7 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
             Route::delete('/{deck}', 'destroy');
             Route::post('/{deck}/pin', 'pin');
             Route::post('/{deck}/copy', 'copy');
-            Route::post('/{deck}/export', 'export');
+            Route::post('/{deck}/export', 'export')->middleware('auth:sanctum');
             Route::post('/{deck}/terms/{term}/toggle', 'toggleTerm');
         });
 
