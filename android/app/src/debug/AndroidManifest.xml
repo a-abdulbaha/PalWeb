@@ -12,6 +12,10 @@
                     android:scheme="https"
                     android:host="palweb.test"
                     android:pathPrefix="/reset-password/" />
+                <data
+                    android:scheme="https"
+                    android:host="palweb.on-forge.com"
+                    android:pathPrefix="/reset-password/" />
             </intent-filter>
 
             <intent-filter android:autoVerify="true">
@@ -22,6 +26,10 @@
                     android:scheme="https"
                     android:host="palweb.test"
                     android:pathPrefix="/api/email/verification/" />
+                <data
+                    android:scheme="https"
+                    android:host="palweb.on-forge.com"
+                    android:pathPrefix="/api/email/verification/" />
             </intent-filter>
 
             <intent-filter android:autoVerify="true">
@@ -31,6 +39,10 @@
                 <data
                     android:scheme="https"
                     android:host="palweb.test"
+                    android:path="/auth/discord/complete" />
+                <data
+                    android:scheme="https"
+                    android:host="palweb.on-forge.com"
                     android:path="/auth/discord/complete" />
             </intent-filter>
         </activity>
