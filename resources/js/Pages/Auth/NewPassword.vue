@@ -49,22 +49,11 @@ const setNewPassword = async () => {
             if (Capacitor.isNativePlatform() && !UserStore.isUser) {
                 await storeNativeAuthToken(data.token);
                 UserStore.setUser(data.user);
-
-                router.push({
-                    name: 'users.show',
-                    params: {userUsername: data.user.username},
-                });
-
-                Notifier.notify({
-                    key: 'pages.users.new-password.notifications.password-set-success',
-                });
-
-                return;
             }
 
             router.push({
                 name: 'users.show',
-                params: { userUsername: UserStore.user.username },
+                params: { user: UserStore.user.username },
             });
 
             Notifier.notify({
