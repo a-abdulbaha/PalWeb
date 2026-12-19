@@ -1,3 +1,4 @@
+import {fetchSentencesById} from '../sentences/useSentenceLoader.js';
 import {onMounted, reactive, ref} from "vue";
 import {useResourceDelete} from "../resources/useResourceDelete.js";
 import {useRouter} from "vue-router";
@@ -53,12 +54,10 @@ export function useDialog(props = {}) {
         }
 
         try {
-            const { data } = await axios.post('/api/sentences/many', {
-                ids: Array.from(ids)
-            });
+            const sentences = await fetchSentencesById(Array.from(ids));
 
             dialog.sentences.forEach(sentence => {
-                sentence.terms = data.sentences[sentence.id].terms
+                sentence.terms = sentences[sentence.id].terms
             })
 
         } catch (error) {

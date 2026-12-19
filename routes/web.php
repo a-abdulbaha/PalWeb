@@ -100,7 +100,7 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     Route::prefix('/sentences')->controller(SentenceController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('/random', 'random');
-        Route::post('/many', 'getMany');
+        Route::get('/many', 'getMany');
         Route::get('/{sentence}', 'show');
         Route::post('/{sentence}/pin', 'pin')->middleware(['auth:sanctum', 'verified']);
 
@@ -114,7 +114,7 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     });
 
     Route::prefix('/search')->controller(SearchGenieController::class)->group(function () {
-        Route::post('/', 'getResults');
+        Route::get('/', 'getResults');
         Route::get('/filter-options', 'getFilterOptions');
     });
 

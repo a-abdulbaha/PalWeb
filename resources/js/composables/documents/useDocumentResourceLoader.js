@@ -1,3 +1,4 @@
+import {fetchSentencesById} from '../sentences/useSentenceLoader.js';
 import {ref} from "vue";
 
 export function useDocumentResourceLoader() {
@@ -28,16 +29,7 @@ export function useDocumentResourceLoader() {
     const loadSentenceModelsForBlocks = async (blocks) => {
         const ids = Array.from(collectSentenceIds(blocks));
 
-        if (ids.length === 0) {
-            sentenceModels.value = {};
-            return;
-        }
-
-        const { data } = await axios.post('/api/sentences/many', {
-            ids,
-        });
-
-        sentenceModels.value = data.sentences ?? {};
+        sentenceModels.value = await fetchSentencesById(ids);
     };
 
     const resetDocuments = () => {

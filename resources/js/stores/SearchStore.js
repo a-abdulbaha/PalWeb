@@ -97,13 +97,10 @@ export const useSearchStore = defineStore('SearchStore', () => {
         isLoading.value = true;
 
         try {
-            const response = await axios.post('/api/search', {
-                    search: data.filters['search'] || '',
-                    ...data.filters,
-                }, {
-                    cancelToken: cancelTokenSource.token,
-                }
-            );
+            const response = await axios.get('/api/search', {
+                params: {...data.filters, pinned: data.filters.pinned ? 1 : 0},
+                cancelToken: cancelTokenSource.token,
+            });
             data.results = response.data;
 
             isLoading.value = false;
