@@ -79,10 +79,11 @@ const bootstrapCurrentUser = async () => {
     }
 };
 
+const native = isNativeApp();
 window.Pusher = Pusher;
 window.Echo = new Echo({
     broadcaster: 'reverb',
-    ...(isNativeApp() && {
+    ...(native && {
         channelAuthorization: {
             customHandler({socketId, channelName}, callback) {
                 window.axios.post('/api/broadcasting/auth', {
@@ -95,11 +96,11 @@ window.Echo = new Echo({
             },
         },
     }),
-    key: import.meta.env.VITE_REVERB_APP_KEY,
-    wsHost: import.meta.env.VITE_REVERB_HOST,
+    key: (native && import.meta.env.VITE_NATIVE_REVERB_APP_KEY) || import.meta.env.VITE_REVERB_APP_KEY,
+    wsHost: (native && import.meta.env.VITE_NATIVE_REVERB_HOST) || import.meta.env.VITE_REVERB_HOST,
     wsPort: import.meta.env.VITE_REVERB_PORT ?? 80,
     wssPort: import.meta.env.VITE_REVERB_PORT ?? 443,
-    forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'https') === 'https',
+    forceTLS: ['https', 'wss'].includes(import.meta.env.VITE_REVERB_SCHEME ?? 'https'),
     enabledTransports: ['ws', 'wss'],
 });
 

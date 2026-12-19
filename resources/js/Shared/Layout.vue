@@ -67,6 +67,9 @@ const listenToUserChannel = (userId) => {
     activeUserChannel = userId;
 
     window.Echo.private(`users.${userId}`)
+        .error((error) => {
+            console.warn('Private channel subscription failed:', error?.status ?? error?.type ?? 'unknown');
+        })
         .listen('UserNotificationSent', (e) => {
             Notifier.notify(e);
         })

@@ -67,8 +67,16 @@ const pushPrivateNotification = async () => {
 
     sendingPrivateNotification.value = true;
     try {
-        await axios.post('/api/admin/private-notification');
-    } catch {
+        const {status} = await axios.post('/api/admin/private-notification');
+        const {pusher} = window.Echo.connector;
+        console.info('Private notification request', {
+            status,
+            host: pusher.config.wsHost,
+            connection: pusher.connection.state,
+            subscribed: !!pusher.channel(`private-users.${UserStore.user.id}`)?.subscribed,
+        });
+    } catch (error) {
+        console.warn('Private notification request failed:', error.response?.status ?? error.code);
         Notifier.notify({key: 'nav.sidebar.private-notification-failed', type: 'error'});
     } finally {
         sendingPrivateNotification.value = false;
