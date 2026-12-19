@@ -12,6 +12,7 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_WEB
 const nativeAuthExpiredEvent = 'palweb:native-auth-expired';
 
 let nativeAuthToken = null;
+let nativeSessionVersion = 0;
 let nativeTokenReady = Promise.resolve();
 
 function isNativeWebViewOrigin() {
@@ -69,6 +70,7 @@ async function expireNativeAuth(config) {
             if (!nativeAuthToken || authorization !== `Bearer ${nativeAuthToken}`) return;
 
             nativeAuthToken = null;
+            nativeSessionVersion++;
             window.dispatchEvent(new Event(nativeAuthExpiredEvent));
             await removeNativeAuthToken();
         });
@@ -94,6 +96,10 @@ function bootstrapAxios() {
         }
 
         await nativeTokenReady;
+
+        if (config.nativeSessionVersion !== undefined && config.nativeSessionVersion !== nativeSessionVersion) {
+            throw new axios.CanceledError('Session changed before preference sync');
+        }
 
         config.withCredentials = false;
         config.withXSRFToken = false;
@@ -158,15 +164,25 @@ function updateNativeToken(operation) {
     return update;
 }
 
-export function storeNativeAuthToken(token) {
+export function getNativeSessionVersion() {
+    return nativeSessionVersion;
+}
+
+export function storeNativeAuthToken(token, expectedVersion) {
     return updateNativeToken(async () => {
+        // A different sign-in or explicit sign-out supersedes a pending OAuth return.
+        if (expectedVersion !== undefined && expectedVersion !== nativeSessionVersion) return false;
+
         await saveNativeAuthToken(token);
         nativeAuthToken = token;
+        nativeSessionVersion++;
+        return true;
     });
 }
 
 export function clearNativeAuthToken() {
     return updateNativeToken(async () => {
+        nativeSessionVersion++;
         nativeAuthToken = null;
         await removeNativeAuthToken();
     });

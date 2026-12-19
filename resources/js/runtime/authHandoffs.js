@@ -1,7 +1,7 @@
 import {App as CapacitorApp} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
-import {nativeAuthExpiredEvent, storeNativeAuthToken} from '../http.js';
+import {getNativeSessionVersion, nativeAuthExpiredEvent, storeNativeAuthToken} from '../http.js';
 import {useNotificationStore} from '../stores/NotificationStore.js';
 import {useUserStore} from '../stores/UserStore.js';
 
@@ -59,31 +59,26 @@ function isDiscordCompletionUrl(url) {
     return url.pathname === '/auth/discord/complete';
 }
 
-export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
+export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscordAuthenticated}) {
     const handledDiscordHandoffs = new Set();
+    let pendingDiscordCompletion = null;
 
-    const handleNativeDiscordCompletion = async (url) => {
-        if (!isDiscordCompletionUrl(url)) {
-            return false;
-        }
-
+    const handleNativeDiscordCompletion = async (completionParams, handoff) => {
+        const sessionVersion = getNativeSessionVersion();
         await Browser.close().catch(() => {});
 
-        const completionParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-        const handoff = completionParams.get('handoff');
         let outcome = completionParams.get('outcome');
 
         if (handoff) {
-            if (handledDiscordHandoffs.has(handoff)) {
-                return true;
-            }
-            handledDiscordHandoffs.add(handoff);
-
             try {
                 await httpReady;
                 const {data} = await axios.post('/api/auth/discord/native/complete', {handoff});
-                await storeNativeAuthToken(data.token);
-                useUserStore(pinia).setUser(data.user || null);
+                if (!data.token || !data.user?.id) throw new Error('Incomplete Discord authentication response');
+                if (!await storeNativeAuthToken(data.token, sessionVersion)) return;
+
+                const store = useUserStore(pinia);
+                store.setUser(data.user);
+                onDiscordAuthenticated(store.user);
                 outcome = data.outcome;
             } catch (error) {
                 outcome = error?.response?.data?.outcome || 'failed';
@@ -106,8 +101,6 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
         notify(pinia, i18n, notification[0], notification[1]);
 
         await router.replace({name: 'homepage'});
-
-        return true;
     };
 
     const handlePasswordResetUrl = async (url) => {
@@ -183,7 +176,19 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
         }
 
         try {
-            if (await handleNativeDiscordCompletion(url)) {
+            if (isDiscordCompletionUrl(url)) {
+                // Capacitor can deliver the same launch through both URL APIs.
+                const params = new URLSearchParams(url.hash.slice(1));
+                const handoff = params.get('handoff');
+                if (handoff && handledDiscordHandoffs.has(handoff)) return;
+                if (handoff) handledDiscordHandoffs.add(handoff);
+                const completion = handleNativeDiscordCompletion(params, handoff);
+                pendingDiscordCompletion = completion;
+                try {
+                    await completion;
+                } finally {
+                    if (pendingDiscordCompletion === completion) pendingDiscordCompletion = null;
+                }
                 return;
             }
 
@@ -250,7 +255,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
     const removeAfterEach = router.afterEach(handleBrowserVerificationResult);
 
     if (!isNativeApp()) {
-        return removeAfterEach;
+        return {launchReady: Promise.resolve(), dispose: removeAfterEach};
     }
 
     const handleAppUrlOpen = ({url}) => handleNativeUrl(url);
@@ -274,11 +279,13 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
     };
     window.addEventListener(nativeAuthExpiredEvent, handleNativeAuthExpired);
 
-    return async () => {
+    const dispose = async () => {
         removeAfterEach();
         window.removeEventListener(nativeAuthExpiredEvent, handleNativeAuthExpired);
         await launchUrl;
         const listener = await appUrlListener;
         await listener?.remove();
     };
+
+    return {launchReady: launchUrl.then(() => pendingDiscordCompletion), dispose};
 }

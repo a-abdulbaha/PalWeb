@@ -45,8 +45,6 @@ const httpReady = bootstrapHttp().catch((error) => {
     console.error('Failed to bootstrap HTTP:', error);
 });
 
-initializeAuthHandoffs({pinia, router, httpReady, i18n});
-
 initializeUserInterfacePreferences(i18n);
 
 const syncUserInterfacePreferences = async (user = null) => {
@@ -62,18 +60,33 @@ const syncUserInterfacePreferences = async (user = null) => {
     return result;
 };
 
+const applyUserPreferences = (user) => {
+    reconcileUserInterfacePreferencesWithUser(i18n, user);
+    syncUserInterfacePreferences(user).catch((error) => {
+        console.error('Failed to sync interface preferences:', error);
+    });
+};
+
+let discordAuthenticated = false;
+const {launchReady} = initializeAuthHandoffs({
+    pinia, router, httpReady, i18n,
+    onDiscordAuthenticated(user) {
+        discordAuthenticated = true;
+        applyUserPreferences(user);
+    },
+});
+
 const bootstrapCurrentUser = async () => {
     try {
-        await httpReady;
+        // Give a cold-start handoff first chance to establish the session.
+        await Promise.all([httpReady, launchReady]);
+        if (discordAuthenticated) return;
 
-        const user = await useUserStore(pinia).fetchCurrentUser();
-
-        reconcileUserInterfacePreferencesWithUser(i18n, user);
-
-        syncUserInterfacePreferences(user).catch((error) => {
-            console.error('Failed to sync interface preferences:', error);
-        });
-
+        const store = useUserStore(pinia);
+        const user = await store.fetchCurrentUser();
+        if (!discordAuthenticated && store.user === user) {
+            applyUserPreferences(user);
+        }
     } catch (error) {
         console.error('Failed to bootstrap the current user:', error);
     }

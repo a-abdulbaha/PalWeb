@@ -1,10 +1,12 @@
+import {getNativeSessionVersion} from '../http.js';
+
 const localeStorageKey = 'palweb.locale';
 const pendingLocaleSyncStorageKey = user => `palweb.locale.pendingSync.${user.id}`;
 export const supportedLocales = ['en', 'es', 'ar'];
 export const defaultLocale = 'en';
 
 const themeStorageKey = 'palweb.theme';
-const pendingThemeSyncStorageKey = 'palweb.theme.pendingSync';
+const pendingThemeSyncStorageKey = user => `palweb.theme.pendingSync.${user.id}`;
 export const themes = ['PalWebOS', 'Watermelon', 'Nabatean', 'Jerusalem', 'Falastin', 'Msaxxan'];
 export const defaultTheme = 'Msaxxan';
 
@@ -116,8 +118,8 @@ function pendingLocaleFor(user) {
     return user ? normalizeLocale(getStoredValue(pendingLocaleSyncStorageKey(user))) : null;
 }
 
-export function hasPendingThemePreference() {
-    return Boolean(normalizeTheme(getStoredValue(pendingThemeSyncStorageKey)));
+function pendingThemeFor(user) {
+    return user ? normalizeTheme(getStoredValue(pendingThemeSyncStorageKey(user))) : null;
 }
 
 export function reconcileLocaleWithUser(i18n, user) {
@@ -136,11 +138,7 @@ export function reconcileLocaleWithUser(i18n, user) {
 }
 
 export function reconcileThemeWithUser(user) {
-    if (hasPendingThemePreference()) {
-        return storedTheme() ?? defaultTheme;
-    }
-
-    const userTheme = normalizeTheme(user?.preferences?.theme);
+    const userTheme = pendingThemeFor(user) ?? normalizeTheme(user?.preferences?.theme);
 
     if (!userTheme) {
         return storedTheme() ?? defaultTheme;
@@ -163,7 +161,9 @@ export async function flushLocalePreferenceSync(user) {
         return null;
     }
 
-    const {data} = await axios.post(`/api/language/${pendingLocale}`);
+    const {data} = await axios.post(`/api/language/${pendingLocale}`, null, {
+        nativeSessionVersion: getNativeSessionVersion(),
+    });
     if (data.locale === pendingLocale && pendingLocaleFor(user) === pendingLocale) {
         removeStoredValue(pendingLocaleSyncStorageKey(user));
     }
@@ -172,7 +172,7 @@ export async function flushLocalePreferenceSync(user) {
 }
 
 export async function flushThemePreferenceSync(user = null) {
-    const pendingTheme = normalizeTheme(getStoredValue(pendingThemeSyncStorageKey));
+    const pendingTheme = pendingThemeFor(user);
 
     if (!pendingTheme || !navigator.onLine || !user) {
         return null;
@@ -180,12 +180,12 @@ export async function flushThemePreferenceSync(user = null) {
 
     const {data} = await axios.patch('/api/auth/preferences', {
         theme: pendingTheme,
-    });
+    }, {nativeSessionVersion: getNativeSessionVersion()});
 
-    const syncedTheme = applyTheme(data.preferences?.theme ?? pendingTheme);
+    const syncedTheme = normalizeTheme(data.preferences?.theme) ?? pendingTheme;
 
-    if (syncedTheme === pendingTheme) {
-        removeStoredValue(pendingThemeSyncStorageKey);
+    if (syncedTheme === pendingTheme && pendingThemeFor(user) === pendingTheme) {
+        removeStoredValue(pendingThemeSyncStorageKey(user));
     }
 
     return {
@@ -229,7 +229,7 @@ export async function changeApplicationLocale(i18n, locale, user = null) {
 export async function changeApplicationTheme(theme, user = null) {
     const nextTheme = applyTheme(theme);
 
-    setStoredValue(pendingThemeSyncStorageKey, nextTheme);
+    if (user) setStoredValue(pendingThemeSyncStorageKey(user), nextTheme);
 
     if (!navigator.onLine || !user) {
         return {

@@ -34,13 +34,13 @@ export const useNavigationStore = defineStore('NavigationStore', () => {
     const activeTheme = ref(initializeClientTheme());
 
     const updateTheme = async (theme) => {
-        const result = await changeApplicationTheme(theme, UserStore.user);
+        const currentUser = UserStore.user;
+        const result = await changeApplicationTheme(theme, currentUser);
+        if (UserStore.user !== currentUser) return;
 
         activeTheme.value = result.theme;
 
-        if (result.preferences && UserStore.user) {
-            const currentUser = UserStore.user;
-
+        if (result.preferences && currentUser) {
             UserStore.setUser({
                 ...currentUser,
                 preferences: result.preferences,
@@ -49,13 +49,9 @@ export const useNavigationStore = defineStore('NavigationStore', () => {
     };
 
     watch(
-        () => UserStore.user?.preferences?.theme,
-        (theme) => {
-            activeTheme.value = reconcileThemeWithUser({
-                preferences: {
-                    theme,
-                },
-            });
+        [() => UserStore.user?.id, () => UserStore.user?.preferences?.theme],
+        () => {
+            activeTheme.value = reconcileThemeWithUser(UserStore.user);
         },
     );
 

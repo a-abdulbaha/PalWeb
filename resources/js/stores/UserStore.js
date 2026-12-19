@@ -26,6 +26,7 @@ export const useUserStore = defineStore('UserStore', () => {
 
     const setUser = (newUser) => {
         userVersion++;
+        hasFetchedCurrentUser.value = true;
         currentUser.value = newUser || null;
     };
 
@@ -52,7 +53,6 @@ export const useUserStore = defineStore('UserStore', () => {
                 return user.value;
 
             } finally {
-                hasFetchedCurrentUser.value = true;
                 currentUserRequest = null;
             }
         })();
