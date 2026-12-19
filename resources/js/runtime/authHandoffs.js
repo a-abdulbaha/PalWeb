@@ -265,7 +265,11 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
         });
 
     const handleNativeAuthExpired = () => {
-        useUserStore(pinia).clearUser();
+        const store = useUserStore(pinia);
+        // Startup may already be opening a public password-reset link.
+        if (!store.user) return;
+
+        store.clearUser();
         router.replace({name: 'homepage'});
     };
     window.addEventListener(nativeAuthExpiredEvent, handleNativeAuthExpired);

@@ -7,6 +7,7 @@ export const useUserStore = defineStore('UserStore', () => {
     const currentUser = ref(null);
     const hasFetchedCurrentUser = ref(false);
     let currentUserRequest = null;
+    let userVersion = 0;
 
     const user = computed(() => currentUser.value);
 
@@ -24,6 +25,7 @@ export const useUserStore = defineStore('UserStore', () => {
     };
 
     const setUser = (newUser) => {
+        userVersion++;
         currentUser.value = newUser || null;
     };
 
@@ -42,8 +44,11 @@ export const useUserStore = defineStore('UserStore', () => {
 
         currentUserRequest = (async () => {
             try {
+                const version = userVersion;
                 const {data} = await axios.get('/api/auth/user');
-                setUser(data.user || null);
+                if (version === userVersion) {
+                    setUser(data.user || null);
+                }
                 return user.value;
 
             } finally {

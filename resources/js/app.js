@@ -52,7 +52,7 @@ initializeUserInterfacePreferences(i18n);
 const syncUserInterfacePreferences = async (user = null) => {
     const result = await flushUserInterfacePreferenceSync(user);
 
-    if (result.theme?.preferences && user) {
+    if (result.theme?.preferences && user && useUserStore(pinia).user === user) {
         useUserStore(pinia).setUser({
             ...user,
             preferences: result.theme.preferences,

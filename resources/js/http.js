@@ -13,7 +13,6 @@ const nativeAuthExpiredEvent = 'palweb:native-auth-expired';
 
 let nativeAuthToken = null;
 let nativeTokenReady = Promise.resolve();
-let handlingNativeAuthExpiry = null;
 
 function isNativeWebViewOrigin() {
     return isNativeApp();
@@ -58,6 +57,26 @@ async function resolveCsrfToken() {
     }
 }
 
+async function expireNativeAuth(config) {
+    if (!isNativeApp()) return;
+
+    const authorization = config?.headers?.get('Authorization');
+    if (!authorization) return;
+
+    try {
+        await updateNativeToken(async () => {
+            // Compare inside the queue so concurrent failures expire a token only once.
+            if (!nativeAuthToken || authorization !== `Bearer ${nativeAuthToken}`) return;
+
+            nativeAuthToken = null;
+            window.dispatchEvent(new Event(nativeAuthExpiredEvent));
+            await removeNativeAuthToken();
+        });
+    } catch (error) {
+        console.error('Failed to remove expired native auth token:', error);
+    }
+}
+
 function bootstrapAxios() {
     window.axios = axios;
 
@@ -91,7 +110,12 @@ function bootstrapAxios() {
         return config;
     });
 
-    axios.interceptors.response.use((response) => {
+    axios.interceptors.response.use(async (response) => {
+        // Optional authentication reports expired credentials as a guest.
+        if (response.config.url === '/api/auth/user' && response.data?.user === null) {
+            await expireNativeAuth(response.config);
+        }
+
         const csrfToken = response?.data?.csrf_token;
 
         if (csrfToken) {
@@ -100,23 +124,8 @@ function bootstrapAxios() {
 
         return response;
     }, async (error) => {
-        if (isNativeWebViewOrigin() && error?.response?.status === 401 && nativeAuthToken) {
-            if (!handlingNativeAuthExpiry) {
-                nativeAuthToken = null;
-                handlingNativeAuthExpiry = (async () => {
-                    try {
-                        await removeNativeAuthToken();
-                    } catch (storageError) {
-                        console.error('Failed to remove expired native auth token:', storageError);
-                    }
-
-                    window.dispatchEvent(new Event(nativeAuthExpiredEvent));
-                })().finally(() => {
-                    handlingNativeAuthExpiry = null;
-                });
-            }
-
-            await handlingNativeAuthExpiry;
+        if (error.response?.status === 401) {
+            await expireNativeAuth(error.config);
         }
 
         return Promise.reject(error);
@@ -142,15 +151,25 @@ export async function bootstrapHttp() {
     return csrfToken;
 }
 
-export async function storeNativeAuthToken(token) {
-    await saveNativeAuthToken(token);
-    nativeAuthToken = token;
-    handlingNativeAuthExpiry = null;
+// Serialize secure-storage writes so a late removal cannot erase a new token.
+function updateNativeToken(operation) {
+    const update = nativeTokenReady.then(operation);
+    nativeTokenReady = update.catch(() => {});
+    return update;
 }
 
-export async function clearNativeAuthToken() {
-    nativeAuthToken = null;
-    await removeNativeAuthToken();
+export function storeNativeAuthToken(token) {
+    return updateNativeToken(async () => {
+        await saveNativeAuthToken(token);
+        nativeAuthToken = token;
+    });
+}
+
+export function clearNativeAuthToken() {
+    return updateNativeToken(async () => {
+        nativeAuthToken = null;
+        await removeNativeAuthToken();
+    });
 }
 
 export {nativeAuthExpiredEvent};
