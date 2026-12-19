@@ -128,23 +128,51 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
         }
 
         await httpReady;
-        const {data} = await axios.get(url.href);
-
+        const store = useUserStore(pinia);
+        const accountId = url.pathname.split('/')[4];
+        // Let the startup request finish before replacing its snapshot.
+        await store.fetchCurrentUser().catch(() => {});
+        const previous = store.user;
+        let outcome;
+        let status;
         try {
-            const currentUser = await axios.get('/api/auth/user');
-            useUserStore(pinia).setUser(currentUser.data.user || null);
+            const {data} = await axios.get(url.href);
+            outcome = data?.outcome;
         } catch (error) {
-            // A signed email link can verify an address after the native token expires.
-            console.error('Unable to refresh the user after email verification:', error?.response?.status ?? error?.message);
+            status = error.response?.status;
+            console.warn('Email verification request failed:', status ?? error.code);
         }
 
-        notify(
-            pinia,
-            i18n,
-            data.outcome === 'already_verified'
-                ? 'components.nav-auth.notifications.already-verified'
-                : 'components.nav-auth.notifications.email-verified',
-        );
+        // Verification can be committed even if the response never arrives.
+        let refreshed;
+        try {
+            const {data} = await axios.get('/api/auth/user', {headers: {'Cache-Control': 'no-cache'}});
+            refreshed = data.user;
+            if (store.user === previous) {
+                store.setUser(refreshed || null);
+            }
+        } catch (error) {
+            console.warn('Unable to refresh verification state:', error.response?.status ?? error.code);
+            if (store.user === previous && String(previous?.id) === accountId
+                && ['verified', 'already_verified'].includes(outcome)) {
+                store.setUser({...previous, is_verified: true});
+            }
+        }
+
+        const rejected = status === 403 || status === 404;
+        if (!outcome && !rejected && String(refreshed?.id) === accountId && refreshed.is_verified) {
+            outcome = String(previous?.id) === accountId && previous.is_verified === false ? 'verified' : 'already_verified';
+        }
+
+        if (outcome === 'verified' || outcome === 'already_verified') {
+            notify(pinia, i18n, outcome === 'verified'
+                ? 'components.nav-auth.notifications.email-verified'
+                : 'components.nav-auth.notifications.already-verified');
+        } else {
+            notify(pinia, i18n, rejected
+                ? 'components.nav-auth.notifications.email-verification-failed'
+                : 'components.nav-auth.notifications.email-verification-unconfirmed', 'error');
+        }
     };
 
     const handleNativeUrl = async (rawUrl) => {
@@ -163,7 +191,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n}) {
             await handleEmailVerificationUrl(url);
         } catch (error) {
             if (isEmailVerificationUrl(url)) {
-                notify(pinia, i18n, 'components.nav-auth.notifications.email-verification-failed', 'error');
+                notify(pinia, i18n, 'components.nav-auth.notifications.email-verification-unconfirmed', 'error');
                 console.error('Failed to process native email verification link:', error?.response?.status ?? error?.message);
             } else {
                 console.error('Failed to process native password reset link:', error?.name ?? 'Unknown error');

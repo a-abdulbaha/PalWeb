@@ -60,7 +60,7 @@ const sendVerificationLink = async () => {
             </span>
             <span class="resend-prompt"
                   @click="sendVerificationLink()">
-                {{ $t('nav.auth.resend-link') }}
+                {{ $t('components.nav-auth.resend-link') }}
             </span>
         </template>
     </div>

@@ -992,6 +992,7 @@
             "notifications": {
                 "already-verified": "Your email is already verified!",
                 "email-verified": "Your email has been verified!",
+                "email-verification-unconfirmed": "Could not confirm email verification. Please try again.",
                 "email-verification-failed": "This verification link is invalid or has expired.",
                 "link-sent": "Verification link has been sent to your email.",
                 "link-sent-error": "Unable to send verification link. Please try again later."
