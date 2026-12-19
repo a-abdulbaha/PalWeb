@@ -61,7 +61,6 @@ Route::get('/reset-password/{token}', function () {
 Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     Route::get('/home', [HomeController::class, 'index']);
     Route::get('/csrf-token', fn () => response()->json(['csrfToken' => csrf_token()]));
-    Route::post('/language/{lang}', [LanguageController::class, 'store']);
 
     Route::prefix('/email')->controller(EmailVerificationController::class)->group(function () {
         Route::get('/verification/{id}/{hash}', 'verify')
@@ -131,6 +130,7 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
     });
 
     Route::middleware(['auth:sanctum'])->group(function () {
+        Route::post('/language/{locale}', [LanguageController::class, 'store'])->whereIn('locale', ['en', 'es', 'ar']);
         Route::get('/community', [CommunityController::class, 'index']);
 
         Route::prefix('/email')->controller(EmailVerificationController::class)->group(function () {

@@ -37,7 +37,7 @@ const availableLocales = [
 ];
 
 const selectLocale = async (nextLocale) => {
-    selectedLocale.value = await changeApplicationLocale(i18n, nextLocale);
+    selectedLocale.value = await changeApplicationLocale(i18n, nextLocale, UserStore.user);
 };
 
 const toggleNotifications = async (nextValue) => {

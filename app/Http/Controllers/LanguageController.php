@@ -8,23 +8,14 @@ use Illuminate\Support\Facades\Cookie;
 
 class LanguageController
 {
-    public function store(Request $request, $locale): JsonResponse
+    public function store(Request $request, string $locale): JsonResponse
     {
-        $allowedLocales = collect(['en', 'es', 'ar']);
+        $user = $request->user();
+        $user->language = $locale;
+        $user->save();
 
-        if ($allowedLocales->contains($locale)) {
-            $user = $request->user();
-            if ($user) {
-                $user->language = $locale;
-                $user->save();
-            }
+        Cookie::queue(Cookie::forever('language', $locale));
 
-            Cookie::queue(Cookie::forever('language', $locale));
-        }
-
-        return response()->json([
-            'success' => true,
-            'locale' => $locale
-        ]);
+        return response()->json(['success' => true, 'locale' => $locale]);
     }
 }

@@ -50,7 +50,7 @@ initializeAuthHandoffs({pinia, router, httpReady, i18n});
 initializeUserInterfacePreferences(i18n);
 
 const syncUserInterfacePreferences = async (user = null) => {
-    const result = await flushUserInterfacePreferenceSync(i18n, user);
+    const result = await flushUserInterfacePreferenceSync(user);
 
     if (result.theme?.preferences && user) {
         useUserStore(pinia).setUser({

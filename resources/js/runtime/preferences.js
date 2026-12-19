@@ -1,5 +1,5 @@
 const localeStorageKey = 'palweb.locale';
-const pendingLocaleSyncStorageKey = 'palweb.locale.pendingSync';
+const pendingLocaleSyncStorageKey = user => `palweb.locale.pendingSync.${user.id}`;
 export const supportedLocales = ['en', 'es', 'ar'];
 export const defaultLocale = 'en';
 
@@ -112,8 +112,8 @@ export function initializeUserInterfacePreferences(i18n) {
     };
 }
 
-export function hasPendingLocalePreference() {
-    return Boolean(normalizeLocale(getStoredValue(pendingLocaleSyncStorageKey)));
+function pendingLocaleFor(user) {
+    return user ? normalizeLocale(getStoredValue(pendingLocaleSyncStorageKey(user))) : null;
 }
 
 export function hasPendingThemePreference() {
@@ -121,8 +121,9 @@ export function hasPendingThemePreference() {
 }
 
 export function reconcileLocaleWithUser(i18n, user) {
-    if (hasPendingLocalePreference()) {
-        return i18n.global.locale.value;
+    const pending = pendingLocaleFor(user);
+    if (pending) {
+        return applyLocale(i18n, pending);
     }
 
     const userLocale = normalizeLocale(user?.language);
@@ -155,21 +156,19 @@ export function reconcileUserInterfacePreferencesWithUser(i18n, user) {
     };
 }
 
-export async function flushLocalePreferenceSync(i18n) {
-    const pendingLocale = normalizeLocale(getStoredValue(pendingLocaleSyncStorageKey));
+export async function flushLocalePreferenceSync(user) {
+    const pendingLocale = pendingLocaleFor(user);
 
     if (!pendingLocale || !navigator.onLine) {
         return null;
     }
 
     const {data} = await axios.post(`/api/language/${pendingLocale}`);
-    const syncedLocale = applyLocale(i18n, data.locale);
-
-    if (syncedLocale === pendingLocale) {
-        removeStoredValue(pendingLocaleSyncStorageKey);
+    if (data.locale === pendingLocale && pendingLocaleFor(user) === pendingLocale) {
+        removeStoredValue(pendingLocaleSyncStorageKey(user));
     }
 
-    return syncedLocale;
+    return data.locale;
 }
 
 export async function flushThemePreferenceSync(user = null) {
@@ -195,9 +194,9 @@ export async function flushThemePreferenceSync(user = null) {
     };
 }
 
-export async function flushUserInterfacePreferenceSync(i18n, user = null) {
+export async function flushUserInterfacePreferenceSync(user = null) {
     const [locale, theme] = await Promise.all([
-        flushLocalePreferenceSync(i18n),
+        flushLocalePreferenceSync(user),
         flushThemePreferenceSync(user),
     ]);
 
@@ -207,17 +206,19 @@ export async function flushUserInterfacePreferenceSync(i18n, user = null) {
     };
 }
 
-export async function changeApplicationLocale(i18n, locale) {
+export async function changeApplicationLocale(i18n, locale, user = null) {
     const nextLocale = applyLocale(i18n, locale);
 
-    setStoredValue(pendingLocaleSyncStorageKey, nextLocale);
+    if (!user) return nextLocale;
+
+    setStoredValue(pendingLocaleSyncStorageKey(user), nextLocale);
 
     if (!navigator.onLine) {
         return nextLocale;
     }
 
     try {
-        await flushLocalePreferenceSync(i18n);
+        await flushLocalePreferenceSync(user);
     } catch (error) {
         console.error('Failed to sync locale preference:', error);
     }

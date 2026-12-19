@@ -67,7 +67,7 @@ const signIn = async () => {
 
         UserStore.setUser(data.user);
         reconcileUserInterfacePreferencesWithUser(i18n, data.user);
-        flushUserInterfacePreferenceSync(i18n, data.user).then((result) => {
+        flushUserInterfacePreferenceSync(data.user).then((result) => {
             if (result.theme?.preferences) {
                 UserStore.setUser({
                     ...UserStore.user,
