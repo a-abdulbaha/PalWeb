@@ -1286,7 +1286,9 @@
                 "set-password": "set password",
                 "notifications": {
                     "password-set-success": "New password has been set!",
-                    "password-set-failure": "Failed to set new password."
+                    "password-set-failure": "Failed to set new password.",
+                    "reset-link-invalid": "This reset link has already been used or has expired. Request a new one.",
+                    "reset-link-check-failed": "Couldn't verify this reset link. Check your connection and try again."
                 }
             }
         },

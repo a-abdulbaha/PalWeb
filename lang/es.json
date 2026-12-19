@@ -1286,7 +1286,9 @@
                 "set-password": "establecer contraseña",
                 "notifications": {
                     "password-set-success": "Se ha establecido la nueva contraseña!",
-                    "password-set-failure": "No se pudo establecer la nueva contraseña."
+                    "password-set-failure": "No se pudo establecer la nueva contraseña.",
+                    "reset-link-invalid": "Este enlace ya se usó o ha caducado. Solicita uno nuevo.",
+                    "reset-link-check-failed": "No se pudo verificar el enlace. Comprueba tu conexión e inténtalo de nuevo."
                 }
             }
         },

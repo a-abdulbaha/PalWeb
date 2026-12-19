@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('/auth')->group(function () {
     Route::get('/user', [AuthenticatedSessionController::class, 'show'])->middleware('sanctum.optional');
+    Route::post('/reset-password/validate', [NewPasswordController::class, 'validateResetToken'])
+        ->middleware('throttle:6,1');
+    Route::post('/reset-password', [NewPasswordController::class, 'store']);
 
     Route::prefix('/discord')->controller(OAuthController::class)->group(function () {
         Route::get('/', 'redirect');
@@ -21,7 +24,6 @@ Route::prefix('/auth')->group(function () {
         Route::post('/signin', [AuthenticatedSessionController::class, 'store']);
 
         Route::post('/forgot-password', [PasswordResetLinkController::class, 'store']);
-        Route::post('/reset-password', [NewPasswordController::class, 'store']);
     });
 
     Route::middleware(['auth:sanctum'])->group(function () {

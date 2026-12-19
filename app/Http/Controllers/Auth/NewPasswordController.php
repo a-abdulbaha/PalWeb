@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\UpdatePasswordRequest;
 use App\Http\Resources\UserAuthResource;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -15,8 +16,27 @@ use Illuminate\Support\Str;
 
 class NewPasswordController extends Controller
 {
+    public function validateResetToken(Request $request): JsonResponse
+    {
+        abort_if($request->user('sanctum'), 409);
+
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+        ]);
+
+        $broker = Password::broker();
+        $user = $broker->getUser(['email' => $credentials['email']]);
+
+        return response()->json([
+            'valid' => $user !== null && $broker->tokenExists($user, $credentials['token']),
+        ]);
+    }
+
     public function store(StorePasswordRequest $request): JsonResponse
     {
+        abort_if($request->user('sanctum'), 409);
+
         $nativeToken = null;
         $nativeUser = null;
 
@@ -43,6 +63,15 @@ class NewPasswordController extends Controller
             }
         );
 
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json([
+                'success' => false,
+                'errors' => [
+                    'token' => [__($status)],
+                ],
+            ], 422);
+        }
+
         return response()->json(array_filter([
             'success' => $status === Password::PASSWORD_RESET,
             'token' => $nativeToken,
@@ -55,7 +84,7 @@ class NewPasswordController extends Controller
         $user = $request->user();
 
         $user->forceFill([
-            'password' => Hash::make($request->password_new),
+            'password' => Hash::make($request->password),
         ])->save();
 
         event(new PasswordReset($user));
