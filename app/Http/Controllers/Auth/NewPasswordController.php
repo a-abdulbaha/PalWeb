@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class NewPasswordController extends Controller
 {
@@ -39,14 +40,18 @@ class NewPasswordController extends Controller
 
         $nativeToken = null;
         $nativeUser = null;
+        $resetUser = null;
 
         $status = Password::reset(
             $request->only('email', 'token') + ['password' => $request->password],
-            function ($user) use ($request, &$nativeToken, &$nativeUser) {
+            function ($user) use ($request, &$nativeToken, &$nativeUser, &$resetUser) {
                 $user->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                $user->tokens()->delete();
+                $resetUser = $user;
 
                 if ($request->header('X-Native-App') === '1') {
                     $token = $user->createToken(
@@ -72,6 +77,8 @@ class NewPasswordController extends Controller
             ], 422);
         }
 
+        event(new PasswordReset($resetUser));
+
         return response()->json(array_filter([
             'success' => $status === Password::PASSWORD_RESET,
             'token' => $nativeToken,
@@ -86,6 +93,13 @@ class NewPasswordController extends Controller
         $user->forceFill([
             'password' => Hash::make($request->password),
         ])->save();
+
+        $currentToken = $user->currentAccessToken();
+        $tokens = $user->tokens();
+        if ($currentToken instanceof PersonalAccessToken) {
+            $tokens->where('id', '!=', $currentToken->getKey());
+        }
+        $tokens->delete();
 
         event(new PasswordReset($user));
 
