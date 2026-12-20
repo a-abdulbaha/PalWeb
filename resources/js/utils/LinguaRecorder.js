@@ -21,6 +21,7 @@ export default class LinguaRecorder {
     _state = STATE.stop;
     _isConnected = false;
     _duration = 0;
+    _closed = false;
     _extraAudioNodes = [];
     _eventHandlers = {
         ready: [],
@@ -225,22 +226,58 @@ export default class LinguaRecorder {
      * @chainable
      */
     close() {
-        if (this.processor === null) {
-            return;
-        }
+        if (this._closed) return this;
+        this._closed = true;
 
         this.off('ready').off('readyFail').off('started').off('listening')
             .off('recording').off('saturated').off('paused')
             .off('stopped').off('canceled');
         this._eventStorage = {};
 
-        this._sendCommandToProcessor('close');
+        if (this.processor) this._sendCommandToProcessor('close');
         this._disconnect();
-        this.processor.port.onmessage = null;
-        this.processor.port.close();
-        this.processor = null;
+        this._releaseResources();
 
         return this;
+    }
+
+    _releaseResources() {
+        if (this.processor) {
+            const processor = this.processor;
+            this.processor = null;
+            processor.port.onmessage = null;
+            try {
+                processor.port.close();
+            } catch {
+                // The worklet port may already have closed during setup failure.
+            }
+            try {
+                processor.disconnect();
+            } catch {
+                // It may not yet be connected.
+            }
+        }
+        for (const track of this.stream?.getTracks?.() ?? []) {
+            try {
+                track.stop();
+            } catch {
+                // A track can already be stopped by the platform.
+            }
+        }
+        this.stream = null;
+
+        const audioContext = this.audioContext;
+        this.audioInput = null;
+        this.audioContext = null;
+        if (audioContext && audioContext.state !== 'closed') {
+            try {
+                Promise.resolve(audioContext.close()).catch(error => {
+                    console.warn('Unable to close recorder AudioContext:', error?.message);
+                });
+            } catch (error) {
+                console.warn('Unable to close recorder AudioContext:', error?.message);
+            }
+        }
     }
 
     /**
@@ -277,13 +314,17 @@ export default class LinguaRecorder {
     async _getAudioStream() {
         try {
             this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        } catch (error) {
-            this._fire('readyFail', error);
-            return;
-        }
+            if (this._closed) {
+                this._releaseResources();
+                return;
+            }
 
-        await this._initStream();
-        this._fire('ready', this.stream);
+            await this._initStream();
+            if (!this._closed) this._fire('ready', this.stream);
+        } catch (error) {
+            this._releaseResources();
+            if (!this._closed) this._fire('readyFail', error);
+        }
     }
 
     /**
@@ -295,7 +336,13 @@ export default class LinguaRecorder {
         this.audioInput = this.audioContext.createMediaStreamSource(this.stream);
 
         const blob = new Blob([`(${recordingProcessorEncapsulation})()`], { type: 'application/javascript; charset=utf-8' });
-        await this.audioContext.audioWorklet.addModule(URL.createObjectURL(blob));
+        const moduleUrl = URL.createObjectURL(blob);
+        try {
+            await this.audioContext.audioWorklet.addModule(moduleUrl);
+        } finally {
+            URL.revokeObjectURL(moduleUrl);
+        }
+        if (this._closed) return;
 
         this.recordProcessorConfig.sampleRate = this.audioContext.sampleRate;
         this.processor = new AudioWorkletNode(this.audioContext, 'recording-processor', { processorOptions: this.recordProcessorConfig });
@@ -345,7 +392,7 @@ export default class LinguaRecorder {
      * @private
      */
     _connect() {
-        if (this._isConnected) {
+        if (this._closed || !this.audioInput || !this.processor || this._isConnected) {
             return;
         }
 
@@ -364,15 +411,25 @@ export default class LinguaRecorder {
      * @private
      */
     _disconnect() {
-        if (!this._isConnected) {
-            return;
-        }
+        if (!this._isConnected) return;
 
-        this.audioInput.disconnect();
-        for (const node of this._extraAudioNodes) {
-            node.disconnect();
+        try {
+            this.audioInput?.disconnect();
+        } catch {
+            // Nodes can already be disconnected during teardown.
         }
-        this.processor.disconnect();
+        for (const node of this._extraAudioNodes) {
+            try {
+                node.disconnect();
+            } catch {
+                // Ignore nodes that are already disconnected.
+            }
+        }
+        try {
+            this.processor?.disconnect();
+        } catch {
+            // The worklet can already be disconnected during teardown.
+        }
 
         this._isConnected = false;
     }
