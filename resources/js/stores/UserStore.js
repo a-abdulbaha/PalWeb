@@ -18,13 +18,23 @@ export const useUserStore = defineStore('UserStore', () => {
 
     const decks = ref([]);
     const hasFetchedDecks = ref(false);
+    const deckFetchError = ref(false);
+    let deckCacheVersion = 0;
+    let decksRequest = null;
 
     const resetUserState = () => {
+        deckCacheVersion++;
         decks.value = [];
         hasFetchedDecks.value = false;
+        deckFetchError.value = false;
     };
 
+    const invalidateDecks = () => resetUserState();
+
     const setUser = (newUser) => {
+        if ((currentUser.value?.id ?? null) !== (newUser?.id ?? null)) {
+            resetUserState();
+        }
         userVersion++;
         hasFetchedCurrentUser.value = true;
         currentUser.value = newUser || null;
@@ -68,23 +78,59 @@ export const useUserStore = defineStore('UserStore', () => {
         () => user.value?.id,
         async (newId, oldId) => {
             if (newId !== oldId) {
-                resetUserState();
                 await NotificationStore.refreshBrowserSubscriptionState();
             }
         }
     );
 
-    const fetchDecks = async () => {
-        if (!hasFetchedDecks.value) {
+    const fetchDecks = async ({force = false} = {}) => {
+        const accountId = user.value?.id;
+        if (!accountId) return [];
+        if (hasFetchedDecks.value && !force) return decks.value;
+
+        const requestUserVersion = userVersion;
+        const requestCacheVersion = deckCacheVersion;
+        if (decksRequest?.accountId === accountId
+            && decksRequest.userVersion === requestUserVersion
+            && decksRequest.cacheVersion === requestCacheVersion) {
+            return decksRequest.promise;
+        }
+
+        deckFetchError.value = false;
+        let promise;
+        promise = (async () => {
             try {
                 const response = await axios.get('/api/auth/decks');
+                if (user.value?.id !== accountId) return [];
+                if (userVersion !== requestUserVersion || deckCacheVersion !== requestCacheVersion) {
+                    return fetchDecks({force: true});
+                }
+
                 decks.value = response.data.decks || [];
                 hasFetchedDecks.value = true;
-
+                return decks.value;
             } catch (error) {
-                console.error('Failed to fetch decks:', error);
+                if (user.value?.id === accountId && (userVersion !== requestUserVersion
+                    || deckCacheVersion !== requestCacheVersion)) {
+                    return fetchDecks({force: true});
+                }
+                if (user.value?.id === accountId && userVersion === requestUserVersion
+                    && deckCacheVersion === requestCacheVersion) {
+                    deckFetchError.value = true;
+                    console.error('Failed to fetch decks:', error);
+                }
+                return [];
+            } finally {
+                if (decksRequest?.promise === promise) decksRequest = null;
             }
-        }
+        })();
+        decksRequest = {
+            accountId,
+            userVersion: requestUserVersion,
+            cacheVersion: requestCacheVersion,
+            promise,
+        };
+        return promise;
     };
 
     return {
@@ -95,7 +141,9 @@ export const useUserStore = defineStore('UserStore', () => {
         hasFetchedCurrentUser,
         decks,
         hasFetchedDecks,
+        deckFetchError,
         fetchDecks,
+        invalidateDecks,
         isSuperuser,
         isAdmin,
         isStudent,

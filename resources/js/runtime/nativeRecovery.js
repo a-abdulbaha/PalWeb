@@ -47,6 +47,9 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
             return;
         }
 
+        // Deck membership can change on another device while this app sleeps.
+        store.invalidateDecks();
+
         applyUserPreferences(user);
         const redirect = accessRedirect(router.currentRoute.value, store);
         if (redirect) {

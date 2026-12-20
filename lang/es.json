@@ -979,7 +979,9 @@
             },
             "deck-toggle": {
                 "loading": "Cargando Barajas",
-                "none": "No hay Barajas disponibles."
+                "none": "No hay Barajas disponibles.",
+                "error": "No se pudieron cargar las Barajas.",
+                "retry": "Intentar de nuevo"
             }
         },
         "user": {

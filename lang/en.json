@@ -979,7 +979,9 @@
             },
             "deck-toggle": {
                 "loading": "Loading Decks",
-                "none": "No Decks Available."
+                "none": "No Decks Available.",
+                "error": "Could not load Decks.",
+                "retry": "Try Again"
             }
         },
         "user": {

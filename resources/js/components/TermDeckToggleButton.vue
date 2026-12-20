@@ -1,4 +1,5 @@
 <script setup>
+import {watch} from 'vue';
 import {useUserStore} from "../stores/UserStore.js";
 import {useDropdown} from "../composables/useDropdown.js";
 import {useDeck} from "../composables/decks/useDeck.js";
@@ -19,6 +20,14 @@ const handleToggleMenu = () => {
 
     toggleMenu();
 }
+
+watch(
+    () => [isOpen.value, UserStore.user?.id, UserStore.hasFetchedDecks, UserStore.deckFetchError],
+    ([isOpen, userId, hasFetchedDecks, deckFetchError]) => {
+        if (isOpen && userId && !hasFetchedDecks && !deckFetchError) UserStore.fetchDecks();
+    },
+    {immediate: true},
+);
 </script>
 
 <template>
@@ -30,7 +39,13 @@ const handleToggleMenu = () => {
 
             <Teleport to="body">
                 <div ref="floating" v-if="isOpen" :style="floatingStyles" class="popup-menu">
-                    <template v-if="!UserStore.hasFetchedDecks">
+                    <template v-if="UserStore.deckFetchError">
+                        <div>{{ $t('components.term.deck-toggle.error') }}</div>
+                        <button type="button" @click="UserStore.fetchDecks({force: true})">
+                            {{ $t('components.term.deck-toggle.retry') }}
+                        </button>
+                    </template>
+                    <template v-else-if="!UserStore.hasFetchedDecks">
                         <div>{{ $t('components.term.deck-toggle.loading') }}</div>
                         <LoadingSpinner/>
                     </template>
