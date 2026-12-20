@@ -114,7 +114,6 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
 
     Route::prefix('/search')->controller(SearchGenieController::class)->group(function () {
         Route::get('/', 'getResults');
-        Route::get('/filter-options', 'getFilterOptions');
     });
 
     Route::prefix('/wiki')->controller(PageController::class)->group(function () {
