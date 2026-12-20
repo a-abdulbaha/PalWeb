@@ -25,6 +25,29 @@ const readNativeSessionVersion = () => {
 };
 let nativeSessionVersion = readNativeSessionVersion();
 let nativeTokenReady = Promise.resolve();
+let nativeTokenReadUnavailable = false;
+
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+async function readNativeTokenRecoverably() {
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            const token = await readNativeAuthToken();
+            nativeTokenReadUnavailable = false;
+            return token;
+        } catch (error) {
+            lastError = error;
+            if (attempt < 2) await wait(100 * (2 ** attempt));
+        }
+    }
+
+    // Keep the existing secure value intact. Treat this launch as a guest and
+    // allow a later resume/recovery to try secure storage again.
+    nativeTokenReadUnavailable = true;
+    console.error('Unable to read the native authentication token; continuing as a guest:', lastError?.message);
+    return null;
+}
 
 function advanceNativeSessionVersion() {
     nativeSessionVersion++;
@@ -163,7 +186,7 @@ export async function bootstrapHttp() {
     bootstrapAxios();
 
     if (isNativeWebViewOrigin()) {
-        nativeTokenReady = readNativeAuthToken().then((token) => {
+        nativeTokenReady = readNativeTokenRecoverably().then((token) => {
             nativeAuthToken = token;
         });
         await nativeTokenReady;
@@ -187,6 +210,25 @@ function updateNativeToken(operation) {
 
 export function getNativeSessionVersion() {
     return nativeSessionVersion;
+}
+
+export function retryNativeAuthStorage() {
+    if (!isNativeApp() || !nativeTokenReadUnavailable) return nativeTokenReady;
+
+    const retry = nativeTokenReady.then(async () => {
+        if (!nativeTokenReadUnavailable) return nativeAuthToken;
+        const token = await readNativeTokenRecoverably();
+        if (!nativeTokenReadUnavailable) {
+            nativeAuthToken = token;
+            if (token) advanceNativeSessionVersion();
+        }
+        return token;
+    });
+    nativeTokenReady = retry.catch(error => {
+        console.error('Failed to retry native token storage:', error?.message);
+        return null;
+    });
+    return nativeTokenReady;
 }
 
 export function saveNativeDiscordContext(state, intent, sessionVersion) {
@@ -234,6 +276,7 @@ export function storeNativeAuthToken(token, expectedVersion) {
         if (expectedVersion !== undefined && expectedVersion !== nativeSessionVersion) return false;
 
         await saveNativeAuthToken(token);
+        nativeTokenReadUnavailable = false;
         nativeAuthToken = token;
         advanceNativeSessionVersion();
         return true;

@@ -2,6 +2,7 @@ import {App as CapacitorApp} from '@capacitor/app';
 import {useUserStore} from '../stores/UserStore.js';
 import {useAcademyStateStore} from '../stores/AcademyStateStore.js';
 import {accessRedirect} from '../router.js';
+import {retryNativeAuthStorage} from '../http.js';
 
 export function initializeNativeRecovery({pinia, router, startup, waitForHandoffs, applyUserPreferences}) {
     const store = useUserStore(pinia);
@@ -19,6 +20,8 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
         await startup;
         const signal = await waitForHandoffs();
         if (!active || !navigator.onLine) return;
+
+        await retryNativeAuthStorage();
 
         if (pusher.connection.state !== 'connected') pusher.connect();
 
@@ -89,9 +92,7 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
         }, delay);
     };
 
-    startup.then(() => {
-        if (!store.hasFetchedCurrentUser) schedule();
-    });
+    startup.then(() => schedule());
     window.addEventListener('online', () => schedule());
     CapacitorApp.addListener('appStateChange', ({isActive}) => {
         active = isActive;
