@@ -50,7 +50,7 @@ const tooltip = ref(null);
             :to="{ name: 'decks.show', params: { deck: model.id } }" role="menuitem" tabindex="-1">
             {{ $t('actions.common.view', { model: $t('actions.models.deck') }) }}
         </RouterLink>
-        <template v-if="isAuthor || UserStore.isAdmin">
+        <template v-if="UserStore.user?.is_verified && (isAuthor || UserStore.isAdmin)">
             <RouterLink :to="{ name: 'deck-master.build', params: { deck: model.id } }" role="menuitem" tabindex="-1">
                 {{ $t('actions.common.edit', { model: $t('actions.models.deck') }) }}
             </RouterLink>
@@ -59,7 +59,7 @@ const tooltip = ref(null);
             </button>
         </template>
 
-        <template v-if="UserStore.isUser">
+        <template v-if="UserStore.user?.is_verified">
             <RouterLink :to="model.terms_count > 0 ? { name: 'deck-master.study', params: { deck: model.id } } : '#'" role="menuitem"
                   tabindex="-1"
                   :class="{'disabled': model.terms_count < 1}"

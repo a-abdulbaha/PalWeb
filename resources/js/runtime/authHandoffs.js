@@ -3,6 +3,7 @@ import {Browser} from '@capacitor/browser';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
 import {getNativeSessionVersion, nativeAuthExpiredEvent, storeNativeAuthToken} from '../http.js';
 import {useNotificationStore} from '../stores/NotificationStore.js';
+import {useNavigationStore} from '../stores/NavigationStore.js';
 import {useUserStore} from '../stores/UserStore.js';
 
 const trustedOrigins = new Set(['https://palweb.app']);
@@ -99,7 +100,10 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         const notification = discordOutcomeMessages[outcome] || discordOutcomeMessages.failed;
         notify(pinia, i18n, notification[0], notification[1]);
 
-        await router.replace({name: 'homepage'});
+        const navigation = useNavigationStore(pinia);
+        const destination = outcome === 'signed-in' ? navigation.takeDestination({discord: true}) : null;
+        if (outcome === 'signed-in') navigation.showSignIn = false;
+        await router.replace(destination ?? {name: 'homepage'});
     };
 
     const handlePasswordResetUrl = async (url) => {
@@ -197,7 +201,8 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         }
     };
 
-    const handleBrowserVerificationResult = (to) => {
+    const handleBrowserVerificationResult = (to, from, failure) => {
+        if (failure) return;
         const discordOutcome = to.query.discord_oauth;
         const discordOutcomeMessages = {
             linked: ['oauth.discord.link-success', 'success'],
@@ -214,7 +219,10 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
 
         if (discordNotification) {
             notify(pinia, i18n, discordNotification[0], discordNotification[1]);
-            router.replace({
+            const destination = discordOutcome === 'signed-in'
+                ? useNavigationStore(pinia).takeDestination({discord: true})
+                : null;
+            router.replace(destination ?? {
                 path: to.path,
                 query: {...to.query, discord_oauth: undefined},
                 hash: to.hash,

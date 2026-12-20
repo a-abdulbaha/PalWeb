@@ -1,3 +1,4 @@
+import {isNativeApp} from '../utils/nativeAuthToken.js';
 import {defineStore} from 'pinia';
 import {reactive, ref, watch} from "vue";
 import {useUserStore} from "./UserStore.js";
@@ -19,6 +20,46 @@ export const useNavigationStore = defineStore('NavigationStore', () => {
     const showSignIn = ref(false);
     const showSignUp = ref(false);
     const showSendFeedback = ref(false);
+
+    let destination = null;
+    const rememberDestination = path => { destination = path; };
+    const hasDestination = () => Boolean(destination);
+
+    // Browser OAuth reloads the SPA. Native OAuth may restart the entire WebView.
+    const discordKey = 'palweb.discord.destination';
+    const discordStorage = () => isNativeApp() ? localStorage : sessionStorage;
+    const saveDiscordDestination = () => {
+        try {
+            const storage = discordStorage();
+            storage.removeItem(discordKey);
+            if (destination) {
+                storage.setItem(discordKey, JSON.stringify({path: destination, expires: Date.now() + 10 * 60_000}));
+            }
+        } catch {
+            // In-memory navigation still works when storage is unavailable.
+        }
+    };
+
+    const takeDestination = ({discord = false} = {}) => {
+        let path = destination;
+        destination = null;
+        try {
+            const storage = discordStorage();
+            const saved = storage.getItem(discordKey);
+            storage.removeItem(discordKey);
+            if (discord && saved) {
+                const entry = JSON.parse(saved);
+                if (entry.expires > Date.now()) path = entry.path;
+            }
+        } catch {
+            // Ignore unavailable or invalid saved navigation.
+        }
+        return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') ? path : null;
+    };
+
+    watch([showSignIn, showSignUp], ([signIn, signUp]) => {
+        if (!signIn && !signUp) takeDestination();
+    });
 
     const toggleSidebar = () => {
         data.isOpen = !data.isOpen;
@@ -60,6 +101,10 @@ export const useNavigationStore = defineStore('NavigationStore', () => {
         themes,
         activeTheme,
         updateTheme,
+        rememberDestination,
+        hasDestination,
+        saveDiscordDestination,
+        takeDestination,
         showSignIn,
         showSignUp,
         showSendFeedback,

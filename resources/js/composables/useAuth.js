@@ -1,6 +1,7 @@
 import {ref} from 'vue';
 import {useRouter} from 'vue-router';
 import {Browser} from '@capacitor/browser';
+import {useNavigationStore} from '../stores/NavigationStore.js';
 import {useUserStore} from '../stores/UserStore.js';
 import {useNotifier} from './useNotifier.js';
 import {syncCsrfToken} from '../utils/csrfToken.js';
@@ -11,6 +12,7 @@ export function useAuth() {
     const router = useRouter();
 
     const UserStore = useUserStore();
+    const NavigationStore = useNavigationStore();
     const Notifier = useNotifier();
 
     const signingOut = ref(false);
@@ -29,6 +31,7 @@ export function useAuth() {
             });
 
             if (data.redirect_url) {
+                if (intent === 'sign-in') NavigationStore.saveDiscordDestination();
                 if (native) {
                     await Browser.open({url: data.redirect_url});
                 } else {

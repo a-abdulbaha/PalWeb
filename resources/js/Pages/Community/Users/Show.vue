@@ -108,12 +108,13 @@ watch(
                 </div>
                 <div class="window-section-head">
                     <h1>{{ $t('user.profile') }}</h1>
-                    <UserActions v-if="UserStore.isAdmin" :model="user"/>
+                    <UserActions v-if="UserStore.isAdmin && UserStore.user.is_verified" :model="user"/>
                     <RouterLink v-else-if="user.id === UserStore.user.id"
                                 :to="{ name: 'users.edit', params: { user: user.id } }"
                                 class="material-symbols-rounded">edit
                     </RouterLink>
                 </div>
+<!--                todo: localize messages-->
                 <AppTip v-if="user.id === UserStore.user.id && !UserStore.user.is_verified">
                     <p>Welcome to PalWeb! In order to to access all of the site's features, you must verify your email
                         address using the link sent to your inbox. If you need, you can send yourself a new link using

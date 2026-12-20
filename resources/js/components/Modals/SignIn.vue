@@ -1,4 +1,6 @@
 <script setup>
+import {useNavigationStore} from '../../stores/NavigationStore.js';
+import {useRouter} from 'vue-router';
 import {useForm} from "../../composables/useForm.js";
 import {computed, ref} from "vue";
 import AppTip from "../AppTip.vue";
@@ -15,8 +17,10 @@ import {
 import {Capacitor} from '@capacitor/core';
 import {storeNativeAuthToken} from '../../http.js';
 
+const router = useRouter();
 const Notifier = useNotifier();
 const UserStore = useUserStore();
+const NavigationStore = useNavigationStore();
 
 const {
     startingDiscordAuth,
@@ -79,6 +83,7 @@ const signIn = async () => {
         });
         setSignInRecentlySuccessful();
 
+        const destination = NavigationStore.takeDestination();
         emit('close');
 
         Notifier.notify({
@@ -88,6 +93,7 @@ const signIn = async () => {
             },
         });
 
+        if (destination) router.push(destination);
     } catch (error) {
         if (error?.response?.status === 422) {
             setSignInErrors(error.response.data.errors ?? {});

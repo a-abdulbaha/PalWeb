@@ -174,7 +174,7 @@ export async function flushLocalePreferenceSync(user) {
 export async function flushThemePreferenceSync(user = null) {
     const pendingTheme = pendingThemeFor(user);
 
-    if (!pendingTheme || !navigator.onLine || !user) {
+    if (!pendingTheme || !navigator.onLine || !user?.is_verified) {
         return null;
     }
 
@@ -231,7 +231,7 @@ export async function changeApplicationTheme(theme, user = null) {
 
     if (user) setStoredValue(pendingThemeSyncStorageKey(user), nextTheme);
 
-    if (!navigator.onLine || !user) {
+    if (!navigator.onLine || !user?.is_verified) {
         return {
             preferences: null,
             theme: nextTheme,

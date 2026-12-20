@@ -1,4 +1,5 @@
 import {reactive, ref, watch} from 'vue';
+import {isNativeApp} from '../../utils/nativeAuthToken.js';
 import {useNotifier} from '../useNotifier.js';
 import {useRouter} from 'vue-router';
 import {useResourceDelete} from '../resources/useResourceDelete.js';
@@ -140,7 +141,8 @@ export function useDeck(props = {}, options = {}) {
             params: { deck: targetDeck.id },
         }).href;
 
-        const url = new URL(path, window.location.origin).href;
+        const origin = isNativeApp() ? (import.meta.env.VITE_WEB_APP_URL || 'https://palweb.app') : window.location.origin;
+        const url = new URL(path, origin).href;
 
         navigator.clipboard.writeText(url).then(function () {
             Notifier.notify({

@@ -993,6 +993,7 @@
         "nav-auth": {
             "resend-link": "Resend Link",
             "notifications": {
+                "verification-required": "Verify your email to access this feature. Use the link in your inbox or request a new one under your avatar in the sidebar.",
                 "already-verified": "Your email is already verified!",
                 "email-verified": "Your email has been verified!",
                 "email-verification-unconfirmed": "Could not confirm email verification. Please try again.",

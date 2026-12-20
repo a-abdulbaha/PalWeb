@@ -51,15 +51,6 @@ const toSection = async (section, key) => {
     carouselRef.value?.slideTo(key);
 };
 
-const navigateOrPrompt = (page) => {
-    if (UserStore.isUser) {
-        router.push({ name: page });
-
-    } else {
-        NavigationStore.showSignIn = true;
-    }
-};
-
 const sendingPrivateNotification = ref(false);
 
 const pushPrivateNotification = async () => {
@@ -211,7 +202,7 @@ onMounted(() => {
                         </Slide>
                         <Slide class="nav-carousel-slide" key="1">
                             <div class="nav-carousel-section" :style="{ zIndex: zIndices.academy }">
-                                <div @click="navigateOrPrompt('units.index')"
+                                <div @click="router.push({name: 'units.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                         'active': routeIs('units.index', 'units.show', 'lessons.show'),
@@ -221,7 +212,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.lessons.index.title') }}</div>
                                     <div>{{ $t('pages.lessons.index.subtitle') }}</div>
                                 </div>
-                                <div @click="navigateOrPrompt('dialogs.index')"
+                                <div @click="router.push({name: 'dialogs.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('dialogs.index', 'dialogs.show'),
@@ -231,7 +222,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.dialogs.index.title') }}</div>
                                     <div>{{ $t('pages.dialogs.index.subtitle') }}</div>
                                 </div>
-                                <div @click="navigateOrPrompt('scores.index')"
+                                <div @click="router.push({name: 'scores.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('scores.index', 'scores.history'),
@@ -257,7 +248,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.sentences.index.title') }}</div>
                                     <div>{{ $t('pages.sentences.index.subtitle') }}</div>
                                 </RouterLink>
-                                <div @click="navigateOrPrompt('decks.index')"
+                                <div @click="router.push({name: 'decks.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('decks.index', 'decks.show'),
@@ -267,7 +258,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.decks.index.title') }}</div>
                                     <div>{{ $t('pages.decks.index.subtitle') }}</div>
                                 </div>
-                                <div @click="navigateOrPrompt('audios.index')"
+                                <div @click="router.push({name: 'audios.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('audios.index', 'speaker.show'),
@@ -279,7 +270,7 @@ onMounted(() => {
                                 </div>
                             </div>
                             <div class="nav-carousel-section" :style="{ zIndex: zIndices.workbench }">
-                                <div @click="navigateOrPrompt('deck-master.index')"
+                                <div @click="router.push({name: 'deck-master.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('deck-master.index', 'deck-master.build', 'deck-master.study'),
@@ -289,7 +280,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.deck-master.title') }}</div>
                                     <div>{{ $t('pages.deck-master.subtitle') }}</div>
                                 </div>
-                                <div @click="navigateOrPrompt('card-dealer.index')"
+                                <div @click="router.push({name: 'card-dealer.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('card-dealer.index', 'card-dealer.cards', 'card-dealer.review'),
@@ -299,7 +290,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.card-dealer.title') }}</div>
                                     <div>{{ $t('pages.card-dealer.subtitle') }}</div>
                                 </div>
-                                <div @click="navigateOrPrompt('sound-booth.index')"
+                                <div @click="router.push({name: 'sound-booth.index'})"
                                      class="nav-carousel-page-item"
                                      :class="{
                                          'active': routeIs('sound-booth.index'),
@@ -312,7 +303,7 @@ onMounted(() => {
                             </div>
                             <div class="nav-carousel-section" :style="{ zIndex: zIndices.office }">
                                 <div
-                                    @click="navigateOrPrompt('word-logger.index')"
+                                    @click="router.push({name: 'word-logger.index'})"
                                     class="nav-carousel-page-item"
                                     :class="{ 'active': routeIs('word-logger.index', 'word-logger.term') }"
                                 >
@@ -320,7 +311,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.word-logger.subtitle') }}</div>
                                 </div>
                                 <div
-                                    @click="navigateOrPrompt('speech-maker.index')"
+                                    @click="router.push({name: 'speech-maker.index'})"
                                     class="nav-carousel-page-item"
                                     :class="{ 'active': routeIs('speech-maker.index', 'speech-maker.dialog', 'speech-maker.dialog-sentence', 'speech-maker.sentence') }"
                                 >
@@ -328,7 +319,7 @@ onMounted(() => {
                                     <div>{{ $t('pages.speech-maker.subtitle') }}</div>
                                 </div>
                                 <div
-                                    @click="navigateOrPrompt('lesson-planner.index')"
+                                    @click="router.push({name: 'lesson-planner.index'})"
                                     class="nav-carousel-page-item"
                                     :class="{ 'active': routeIs('lesson-planner.index', 'lesson-planner.unit', 'lesson-planner.unit-decks', 'lesson-planner.unit-lesson', 'lesson-planner.lesson', 'lesson-planner.lesson-activity') }"
                                 >
@@ -340,7 +331,7 @@ onMounted(() => {
                     </Carousel>
 
                     <div class="nav-portal-wrapper">
-                        <div @click="navigateOrPrompt('users.index')" class="nav-portal">
+                        <div @click="router.push({name: 'users.index'})" class="nav-portal">
                             <img src="/img/sphere-wireframe.svg" :alt="$t('pages.users.index.title')"/>
                             <div>{{ $t('pages.users.index.title') }}</div>
                         </div>
@@ -351,7 +342,7 @@ onMounted(() => {
                     </div>
                 </div>
 
-                <div v-if="UserStore.isSuperuser" class="nav-user-menu">
+                <div v-if="UserStore.isSuperuser && UserStore.user.is_verified" class="nav-user-menu">
                     <div class="nav-user-menu-head">{{ $t('nav.sidebar.my-admin') }}</div>
                     <div class="nav-user-menu-items">
                         <button :disabled="sendingPrivateNotification" @click="pushPrivateNotification">
@@ -394,7 +385,7 @@ onMounted(() => {
                         </button>
                     </div>
                 </div>
-                <div v-if="UserStore.isUser" class="nav-user-menu">
+                <div v-if="UserStore.user?.is_verified" class="nav-user-menu">
                     <div class="nav-user-menu-head">{{ $t('nav.sidebar.get-help') }}</div>
                     <div class="nav-user-menu-items">
                         <button @click="NavigationStore.showSendFeedback = true">

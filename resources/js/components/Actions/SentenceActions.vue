@@ -19,7 +19,7 @@ const props = defineProps({
               :to="{ name: 'sentences.show', params: { sentence: model.id } }" role="menuitem" tabindex="-1">
             {{ $t('actions.common.view', { model: $t('actions.models.sentence') }) }}
         </RouterLink>
-        <template v-if="UserStore.isAdmin">
+        <template v-if="UserStore.isAdmin && UserStore.user.is_verified">
             <RouterLink :to="{ name: 'speech-maker.sentence', params: { sentence: model.id } }" role="menuitem" tabindex="-1">
                 {{ $t('actions.common.edit', { model: $t('actions.models.sentence') }) }}
             </RouterLink>

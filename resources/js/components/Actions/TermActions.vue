@@ -23,7 +23,7 @@ const props = defineProps({
         <RouterLink v-if="model.root" :to="{ name: 'roots.show', params: { root: model.root.id } }" role="menuitem" tabindex="-1">
             {{ $t('actions.common.view', { model: $t('actions.models.root') }) }}
         </RouterLink>
-        <template v-if="UserStore.isAdmin">
+        <template v-if="UserStore.isAdmin && UserStore.user.is_verified">
             <RouterLink :to="{ name: 'word-logger.term', params: { term: model.id } }" role="menuitem" tabindex="-1">
                 {{ $t('actions.common.edit', { model: $t('actions.models.term') }) }}
             </RouterLink>

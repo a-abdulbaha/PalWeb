@@ -178,6 +178,7 @@ const router = createRouter({
                         pageId: identifier(route.params.page),
                     }),
                     meta: {
+                        requiresVerified: true,
                         roles: ['admin'],
                         title: 'Edit Wiki',
                     },
@@ -673,6 +674,13 @@ const router = createRouter({
                 title: 'Theme Testing',
             },
         },
+        {
+            path: '/:pathMatch(.*)*',
+            name: 'not-found',
+            component: ErrorPage,
+            props: {status: 404},
+            meta: {title: 'Not Found'},
+        },
     ],
 });
 
@@ -682,34 +690,58 @@ export function hasRouteRole(route, store) {
     );
 }
 
-router.beforeEach(async (to) => {
-    const UserStore = useUserStore();
-    const NavigationStore = useNavigationStore();
-    const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
-    const requiredRoles = to.meta.roles;
+export function accessRedirect(route, store) {
+    if (route.meta.requiresVerified && !store.user?.is_verified) {
+        return {name: 'users.show', params: {user: store.user.username}};
+    }
+    if (!hasRouteRole(route, store)) {
+        return {name: 'subscription.index', query: {redirected: 'true'}};
+    }
+}
 
-    if ((requiresAuth || requiredRoles) && !UserStore.hasFetchedCurrentUser) {
+router.beforeEach(async (to, from) => {
+    // Section containers without an index page would otherwise render an empty RouterView.
+    if (!to.name) {
+        return {name: 'not-found', params: {pathMatch: to.path.slice(1).split('/')}, query: to.query, hash: to.hash};
+    }
+
+    const {requiresVerified, roles} = to.meta;
+    const requiresAuth = to.meta.requiresAuth || Boolean(roles?.length) || requiresVerified;
+
+    if (!requiresAuth && !requiresVerified && !roles?.length) return;
+
+    const store = useUserStore();
+    const navigation = useNavigationStore();
+    if (!store.hasFetchedCurrentUser) {
         try {
-            await UserStore.fetchCurrentUser();
+            await store.fetchCurrentUser();
         } catch (error) {
             console.error('Failed to resolve current user for route guard:', error);
+            return {name: navigator.onLine ? 'error' : 'offline'};
         }
     }
 
-    if (requiresAuth && !UserStore.isUser) {
-        NavigationStore.showSignIn = true;
+    if (!store.isUser) {
+        navigation.rememberDestination(to.fullPath);
+        // Direct links need a mounted layout behind the modal.
+        if (!from.matched.length || from.meta.layout === false) {
+            return {name: 'homepage', replace: true};
+        }
+
+        navigation.showSignIn = true;
         return false;
     }
 
-    if (UserStore.isUser && !hasRouteRole(to, UserStore)) {
-        return {
-            name: 'subscription.index',
-            query: { redirected: 'true' },
-        };
-    }
+    return accessRedirect(to, store);
 });
 
-router.afterEach((to) => {
+router.afterEach((to, from, failure) => {
+    if (failure) return;
+    const navigation = useNavigationStore();
+    if (to.name === 'homepage' && to.redirectedFrom && navigation.hasDestination()) {
+        navigation.showSignIn = true;
+    }
+
     const title = typeof to.meta.title === 'function'
         ? to.meta.title(to)
         : to.meta.title;

@@ -22,7 +22,7 @@ const handleToggleMenu = () => {
 </script>
 
 <template>
-    <template v-if="UserStore.isUser">
+    <template v-if="UserStore.user?.is_verified">
         <div class="popup-menu-wrapper">
             <button class="material-symbols-rounded term-deck-toggle" ref="reference" @click="handleToggleMenu">
                 {{ isOpen ? 'folder_open' : 'folder' }}

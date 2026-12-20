@@ -1,4 +1,5 @@
 <script setup>
+import {useNavigationStore} from '../../stores/NavigationStore.js';
 import {useForm} from "../../composables/useForm.js";
 import {computed, ref} from "vue";
 import AppTip from "../AppTip.vue";
@@ -21,6 +22,7 @@ const router = useRouter();
 const emit = defineEmits(['close', 'signIn']);
 const Notifier = useNotifier();
 const UserStore = useUserStore();
+const NavigationStore = useNavigationStore();
 
 const {
     form,
@@ -71,6 +73,7 @@ const signUp = async () => {
         });
         setRecentlySuccessful();
 
+        const destination = NavigationStore.takeDestination();
         emit('close');
 
         Notifier.notify({
@@ -80,7 +83,7 @@ const signUp = async () => {
             },
         });
 
-        router.push({
+        router.push(destination ?? {
             name: 'users.show',
             params: {user: UserStore.user.username},
         });
