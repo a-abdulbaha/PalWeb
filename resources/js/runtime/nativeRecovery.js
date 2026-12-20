@@ -1,9 +1,11 @@
 import {App as CapacitorApp} from '@capacitor/app';
+import {watch} from 'vue';
 import {useUserStore} from '../stores/UserStore.js';
 import {useAcademyStateStore} from '../stores/AcademyStateStore.js';
 import {useNavigationStore} from '../stores/NavigationStore.js';
 import {accessRedirect} from '../router.js';
 import {retryNativeAuthStorage} from '../http.js';
+import {monitorPrivateChannelSubscription} from './privateChannelSubscription.js';
 
 export function initializeNativeRecovery({pinia, router, startup, waitForHandoffs, applyUserPreferences}) {
     const store = useUserStore(pinia);
@@ -15,7 +17,17 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
     let running = false;
     let pending = false;
     let retries = 0;
-    let subscriptionRetries = 0;
+    let monitoredChannelName = null;
+    let channelMonitor = null;
+
+    watch(() => store.user?.id ?? null, userId => {
+        const nextChannelName = userId ? `private-users.${userId}` : null;
+        if (monitoredChannelName && monitoredChannelName !== nextChannelName) {
+            channelMonitor?.release();
+            channelMonitor = null;
+            monitoredChannelName = null;
+        }
+    });
 
     const recover = async () => {
         await startup;
@@ -27,7 +39,13 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
         if (pusher.connection.state !== 'connected') pusher.connect();
 
         const user = await store.fetchCurrentUser({force: true, signal});
-        if (signal.aborted || !user || store.user !== user) return;
+        if (signal.aborted || store.user !== user) return;
+        if (!user) {
+            channelMonitor?.release();
+            channelMonitor = null;
+            monitoredChannelName = null;
+            return;
+        }
 
         applyUserPreferences(user);
         const redirect = accessRedirect(router.currentRoute.value, store);
@@ -40,31 +58,20 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
         // Pusher normally resubscribes on reconnect. Retry failed authorization
         // on the existing channel without adding another set of Echo listeners.
         const channel = pusher.channel(`private-users.${user.id}`);
-        if (channel && !channel.subscribed && pusher.connection.state === 'connected') {
-            // Close the gap between the REST snapshot and a slow resubscription.
-            channel.unbind('pusher:subscription_succeeded', onRejoined);
-            channel.bind('pusher:subscription_succeeded', onRejoined, channel);
-            channel.unbind('pusher:subscription_error', onSubscriptionError);
-            channel.bind('pusher:subscription_error', onSubscriptionError, channel);
-            if (!channel.subscriptionPending) pusher.subscribe(channel.name);
+        if (monitoredChannelName !== channel?.name) {
+            channelMonitor?.release();
+            channelMonitor = channel ? monitorPrivateChannelSubscription(channel, pusher) : null;
+            monitoredChannelName = channel?.name ?? null;
+        }
+        if (channel && !channel.subscribed && !channel.subscriptionPending
+            && pusher.connection.state === 'connected') {
+            channelMonitor?.retryNow();
         }
 
         if (store.user?.id === user.id && user.is_verified && (store.isStudent || store.isAdmin)) {
             await academy.refreshState();
         }
     };
-
-    function onSubscriptionError() {
-        this.unbind('pusher:subscription_error', onSubscriptionError);
-        if (subscriptionRetries < 3) schedule(1000 * 2 ** subscriptionRetries++);
-    }
-
-    function onRejoined() {
-        this.unbind('pusher:subscription_succeeded', onRejoined);
-        this.unbind('pusher:subscription_error', onSubscriptionError);
-        subscriptionRetries = 0;
-        schedule();
-    }
 
     const schedule = (delay = 250) => {
         clearTimeout(timer);

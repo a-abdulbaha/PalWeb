@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 export function useConnectionStatus(echoInstance) {
     const browserOnline = ref(navigator.onLine)
     const socketConnected = ref(false)
+    let connection = null
+    let handleStateChange = null
 
     const updateBrowserStatus = () => {
         browserOnline.value = navigator.onLine
@@ -13,17 +15,15 @@ export function useConnectionStatus(echoInstance) {
             return
         }
 
-        const connection = echoInstance.connector.pusher.connection
+        connection = echoInstance.connector.pusher.connection
 
-        const handleStateChange = (state) => {
-            socketConnected.value = state === 'connected'
+        handleStateChange = ({ current }) => {
+            socketConnected.value = current === 'connected'
         }
 
-        connection.bind('state_change', ({ current }) => {
-            handleStateChange(current)
-        })
+        connection.bind('state_change', handleStateChange)
 
-        handleStateChange(connection.state)
+        socketConnected.value = connection.state === 'connected'
     }
 
     const status = computed(() => {
@@ -41,6 +41,11 @@ export function useConnectionStatus(echoInstance) {
     onUnmounted(() => {
         window.removeEventListener('online', updateBrowserStatus)
         window.removeEventListener('offline', updateBrowserStatus)
+        if (connection && handleStateChange) {
+            connection.unbind('state_change', handleStateChange)
+        }
+        connection = null
+        handleStateChange = null
     })
 
     return {

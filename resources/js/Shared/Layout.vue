@@ -15,6 +15,7 @@ import {useConnectionStatus} from '../composables/useConnectionStatus.js';
 import {useI18n} from 'vue-i18n';
 import {useAcademyStateStore} from '../stores/AcademyStateStore.js';
 import {useNotifier} from '../composables/useNotifier.js';
+import {monitorPrivateChannelSubscription} from '../runtime/privateChannelSubscription.js';
 
 const { locale } = useI18n();
 
@@ -47,6 +48,7 @@ watch(
 let lastBrowserOnlineState = browserOnline.value;
 let hasSeenInitialConnectionState = false;
 let activeUserChannel = null;
+let releaseUserChannelMonitor = null;
 
 const leaveActiveUserChannel = () => {
     if (!activeUserChannel) {
@@ -55,6 +57,8 @@ const leaveActiveUserChannel = () => {
 
     window.Echo.leave(`users.${activeUserChannel}`);
     activeUserChannel = null;
+    releaseUserChannelMonitor?.();
+    releaseUserChannelMonitor = null;
 };
 
 const listenToUserChannel = (userId) => {
@@ -67,9 +71,6 @@ const listenToUserChannel = (userId) => {
     activeUserChannel = userId;
 
     window.Echo.private(`users.${userId}`)
-        .error((error) => {
-            console.warn('Private channel subscription failed:', error?.status ?? error?.type ?? 'unknown');
-        })
         .listen('UserNotificationSent', (e) => {
             Notifier.notify(e);
         })
@@ -77,6 +78,12 @@ const listenToUserChannel = (userId) => {
             AcademyStateStore.refreshState().catch(() => {
             });
         });
+
+    const pusher = window.Echo.connector.pusher;
+    releaseUserChannelMonitor = monitorPrivateChannelSubscription(
+        pusher.channel(`private-users.${userId}`),
+        pusher,
+    ).release;
 };
 
 onMounted(async () => {
