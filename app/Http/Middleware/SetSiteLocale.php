@@ -25,6 +25,15 @@ class SetSiteLocale
 
     private function resolveLocale(Request $request): string
     {
+        // API clients (including the native WebView) send the locale currently
+        // selected in the application. Honor it before account/device defaults.
+        if ($request->is('api/*')) {
+            $requestLocale = $request->getPreferredLanguage(self::SUPPORTED_LOCALES);
+            if ($this->isSupported($requestLocale)) {
+                return $requestLocale;
+            }
+        }
+
         $userLocale = $request->user()?->language;
 
         if ($this->isSupported($userLocale)) {

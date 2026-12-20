@@ -135,6 +135,9 @@ function bootstrapAxios() {
     axios.defaults.withCredentials = !isNativeWebViewOrigin();
 
     axios.interceptors.request.use(async (config) => {
+        const appLocale = document.documentElement.lang;
+        if (appLocale) config.headers.set('Accept-Language', appLocale);
+
         if (!isNativeWebViewOrigin()) {
             return config;
         }

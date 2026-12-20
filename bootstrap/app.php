@@ -44,6 +44,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ],
         );
 
+        $middleware->api(append: [
+            \App\Http\Middleware\SetSiteLocale::class,
+        ]);
+
         $middleware->throttleApi();
 
         $middleware->alias([
