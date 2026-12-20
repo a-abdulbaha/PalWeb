@@ -20,6 +20,13 @@ export const useNavigationStore = defineStore('NavigationStore', () => {
     const showSignIn = ref(false);
     const showSignUp = ref(false);
     const showSendFeedback = ref(false);
+    let mandatoryDestination = null;
+
+    const markMandatoryDestination = path => { mandatoryDestination = path; };
+    const isMandatoryDestination = route => mandatoryDestination === route.fullPath;
+    const clearMandatoryDestination = route => {
+        if (isMandatoryDestination(route)) mandatoryDestination = null;
+    };
 
     let destination = null;
     const rememberDestination = path => { destination = path; };
@@ -105,6 +112,9 @@ export const useNavigationStore = defineStore('NavigationStore', () => {
         hasDestination,
         saveDiscordDestination,
         takeDestination,
+        markMandatoryDestination,
+        isMandatoryDestination,
+        clearMandatoryDestination,
         showSignIn,
         showSignUp,
         showSendFeedback,

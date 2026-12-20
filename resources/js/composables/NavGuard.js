@@ -1,8 +1,10 @@
 import {onMounted, onUnmounted, ref} from "vue";
 import {useRouter} from "vue-router";
+import {useNavigationStore} from "../stores/NavigationStore.js";
 
 export function useNavGuard(hasNavigationGuard) {
     const router = useRouter();
+    const NavigationStore = useNavigationStore();
     const showAlert = ref(false);
     const pendingVisit = ref(null);
     const isSkippingGuard = ref(false);
@@ -43,6 +45,10 @@ export function useNavGuard(hasNavigationGuard) {
         window.addEventListener('beforeunload', handleBeforeUnload);
 
         const removeGuard = router.beforeEach((to) => {
+            if (NavigationStore.isMandatoryDestination(to)) {
+                return;
+            }
+
             if (isSkippingGuard.value) {
                 return;
             }

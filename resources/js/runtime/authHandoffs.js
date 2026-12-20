@@ -364,7 +364,9 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         if (!store.user) return;
 
         store.clearUser();
-        router.replace({name: 'homepage'});
+        const destination = {name: 'homepage'};
+        useNavigationStore(pinia).markMandatoryDestination(router.resolve(destination).fullPath);
+        router.replace(destination);
     };
     window.addEventListener(nativeAuthExpiredEvent, handleNativeAuthExpired);
 

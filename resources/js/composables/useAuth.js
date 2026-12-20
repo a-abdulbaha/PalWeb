@@ -127,7 +127,9 @@ export function useAuth() {
                 },
             });
 
-            router.push({ name: 'homepage' });
+            const destination = {name: 'homepage'};
+            NavigationStore.markMandatoryDestination(router.resolve(destination).fullPath);
+            router.push(destination);
 
         } finally {
             signingOut.value = false;

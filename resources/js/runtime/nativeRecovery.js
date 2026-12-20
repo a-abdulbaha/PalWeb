@@ -1,6 +1,7 @@
 import {App as CapacitorApp} from '@capacitor/app';
 import {useUserStore} from '../stores/UserStore.js';
 import {useAcademyStateStore} from '../stores/AcademyStateStore.js';
+import {useNavigationStore} from '../stores/NavigationStore.js';
 import {accessRedirect} from '../router.js';
 import {retryNativeAuthStorage} from '../http.js';
 
@@ -30,7 +31,11 @@ export function initializeNativeRecovery({pinia, router, startup, waitForHandoff
 
         applyUserPreferences(user);
         const redirect = accessRedirect(router.currentRoute.value, store);
-        if (redirect) await router.replace(redirect);
+        if (redirect) {
+            const navigation = useNavigationStore(pinia);
+            navigation.markMandatoryDestination(router.resolve(redirect).fullPath);
+            await router.replace(redirect);
+        }
 
         // Pusher normally resubscribes on reconnect. Retry failed authorization
         // on the existing channel without adding another set of Echo listeners.

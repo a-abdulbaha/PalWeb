@@ -725,19 +725,24 @@ router.beforeEach(async (to, from) => {
         navigation.rememberDestination(to.fullPath);
         // Direct links need a mounted layout behind the modal.
         if (!from.matched.length || from.meta.layout === false) {
-            return {name: 'homepage', replace: true};
+            const destination = {name: 'homepage', replace: true};
+            navigation.markMandatoryDestination(router.resolve(destination).fullPath);
+            return destination;
         }
 
         navigation.showSignIn = true;
         return false;
     }
 
-    return accessRedirect(to, store);
+    const redirect = accessRedirect(to, store);
+    if (redirect) navigation.markMandatoryDestination(router.resolve(redirect).fullPath);
+    return redirect;
 });
 
 router.afterEach((to, from, failure) => {
-    if (failure) return;
     const navigation = useNavigationStore();
+    navigation.clearMandatoryDestination(to);
+    if (failure) return;
     if (to.name === 'homepage' && to.redirectedFrom && navigation.hasDestination()) {
         navigation.showSignIn = true;
     }
