@@ -501,7 +501,9 @@
             "theme-preview": "previsualización",
             "notifications": {
                 "enable-error": "No se pudo encender las notificaciones.",
-                "disable-error": "No se pudo apagar las notificaciones."
+                "disable-error": "No se pudo apagar las notificaciones.",
+                "native-permission-denied": "No se concedió el permiso de notificaciones. Actívalas en los ajustes del dispositivo para continuar.",
+                "native-not-ready": "Las notificaciones todavía se están iniciando. Inténtalo de nuevo."
             }
         },
         "nav-guard": {

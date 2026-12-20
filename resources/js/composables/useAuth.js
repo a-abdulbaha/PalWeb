@@ -7,6 +7,7 @@ import {useNotifier} from './useNotifier.js';
 import {syncCsrfToken} from '../utils/csrfToken.js';
 import {clearNativeAuthToken, getNativeSessionVersion, saveNativeDiscordContext} from '../http.js';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
+import {getNativePushController} from '../runtime/nativePush.js';
 
 export function useAuth() {
     const router = useRouter();
@@ -104,7 +105,18 @@ export function useAuth() {
         signingOut.value = true;
 
         try {
-            const { data } = await axios.post('/api/auth/signout');
+            let nativePushToken = null;
+            if (isNativeApp()) {
+                try {
+                    nativePushToken = await getNativePushController()?.unregisterForSignOut() ?? null;
+                } catch (error) {
+                    console.warn('Unable to detach native push token during sign-out:', error.response?.status ?? error.message);
+                }
+            }
+
+            const { data } = await axios.post('/api/auth/signout', {
+                native_push_token: nativePushToken,
+            });
 
             if (isNativeApp()) {
                 try {

@@ -501,7 +501,9 @@
             "theme-preview": "theme preview",
             "notifications": {
                 "enable-error": "Could not enable notifications.",
-                "disable-error": "Could not disable notifications."
+                "disable-error": "Could not disable notifications.",
+                "native-permission-denied": "Notification permission was not granted. Enable notifications in device settings to continue.",
+                "native-not-ready": "Notifications are still starting. Please try again."
             }
         },
         "nav-guard": {

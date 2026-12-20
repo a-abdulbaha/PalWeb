@@ -2,6 +2,20 @@
 
 return [
 
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+        'client_email' => env('FIREBASE_CLIENT_EMAIL'),
+        'private_key' => env('FIREBASE_PRIVATE_KEY'),
+    ],
+
+    'apns' => [
+        'team_id' => env('APNS_TEAM_ID'),
+        'key_id' => env('APNS_KEY_ID'),
+        'private_key' => env('APNS_PRIVATE_KEY'),
+        'topic' => env('APNS_TOPIC', 'app.palweb'),
+        'environment' => env('APNS_ENVIRONMENT', 'production'),
+    ],
+
     'discord' => [
         'client_id' => env('DISCORD_CLIENT_ID'),
         'client_secret' => env('DISCORD_CLIENT_SECRET'),

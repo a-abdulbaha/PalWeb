@@ -10,12 +10,14 @@ use Illuminate\Database\Eloquent\Builder;
 class SendCardReviewReminder extends Command
 {
     protected $signature = 'cards:send-review-reminder';
-    protected $description = 'Send web push reminder to review due Cards';
+    protected $description = 'Send Card review reminders to browser and native devices';
 
     public function handle(): int
     {
         User::query()
-            ->whereHas('pushSubscriptions')
+            ->where(function (Builder $query) {
+                $query->whereHas('pushSubscriptions')->orWhereHas('nativePushDevices');
+            })
             ->whereHas('cards', function (Builder $query) {
                 $query->due();
             })

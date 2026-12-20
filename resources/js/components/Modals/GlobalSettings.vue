@@ -45,10 +45,10 @@ const toggleNotifications = async (nextValue) => {
         await NotificationStore.toggleBrowserSubscription(nextValue);
     } catch (error) {
         console.error(error);
-        alert(error.message || t(nextValue
-            ? 'modals.settings.notifications.enable-error'
-            : 'modals.settings.notifications.disable-error',
-        ));
+        const messageKey = error.code
+            ? `modals.settings.notifications.${error.code}`
+            : `modals.settings.notifications.${nextValue ? 'enable-error' : 'disable-error'}`;
+        alert(error.message || t(messageKey));
     }
 };
 </script>
@@ -82,8 +82,8 @@ const toggleNotifications = async (nextValue) => {
                     </option>
                 </select>
             </div>
-            <ToggleSingle v-if="UserStore.isUser && !Capacitor.isNativePlatform()"
-                          :model-value="NotificationStore.currentBrowserSubscribed"
+            <ToggleSingle v-if="UserStore.isUser"
+                          :model-value="Capacitor.isNativePlatform() ? NotificationStore.currentNativeSubscribed : NotificationStore.currentBrowserSubscribed"
                           @update:modelValue="toggleNotifications"
                           :label="$t('modals.settings.fields.notifications')"
             />

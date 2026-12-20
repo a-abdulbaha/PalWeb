@@ -12,6 +12,7 @@ import {bootstrapHttp} from './http.js';
 import {isNativeApp} from './utils/nativeAuthToken.js';
 import {initializeNativeRecovery} from './runtime/nativeRecovery.js';
 import {initializeAuthHandoffs} from './runtime/authHandoffs.js';
+import {initializeNativePush} from './runtime/nativePush.js';
 import {
     flushUserInterfacePreferenceSync,
     initializeUserInterfacePreferences,
@@ -142,6 +143,7 @@ createApp(App)
 const startup = bootstrapCurrentUser();
 if (native) {
     initializeNativeRecovery({pinia, router, startup, waitForHandoffs, applyUserPreferences});
+    initializeNativePush({store: useUserStore(pinia), router, startup});
 } else {
     window.addEventListener('online', () => {
         syncUserInterfacePreferences(useUserStore(pinia).user).catch((error) => {

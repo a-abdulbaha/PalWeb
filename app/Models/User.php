@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -59,6 +59,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isSuperuser(): bool
     {
         return $this->hasRole('admin');
+    }
+
+    public function nativePushDevices(): HasMany
+    {
+        return $this->hasMany(NativePushDevice::class);
     }
 
     public function isAdmin(): bool

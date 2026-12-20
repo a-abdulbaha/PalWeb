@@ -8,6 +8,7 @@ use App\Http\Resources\UserAuthResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\NativePushDevice;
 use Laravel\Sanctum\Sanctum;
 
 class AuthenticatedSessionController extends Controller
@@ -36,6 +37,13 @@ class AuthenticatedSessionController extends Controller
     public function destroy(Request $request): JsonResponse
     {
         $user = $request->user();
+        $validated = $request->validate(['native_push_token' => ['nullable', 'string', 'max:512']]);
+        if ($user && ! empty($validated['native_push_token'])) {
+            NativePushDevice::query()
+                ->where('user_id', $user->id)
+                ->where('token', $validated['native_push_token'])
+                ->delete();
+        }
         $accessToken = $user?->currentAccessToken();
         $tokenModel = Sanctum::personalAccessTokenModel();
 

@@ -4,9 +4,38 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Models\NativePushDevice;
 
 class PushSubscriptionController extends Controller
 {
+    public function registerNative(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:512'],
+            'platform' => ['required', 'in:android,ios'],
+        ]);
+
+        // A token belongs to one installation. Moving it here detaches it from
+        // whichever account last used the device.
+        NativePushDevice::query()->updateOrCreate(
+            ['token' => $validated['token']],
+            ['user_id' => $request->user()->id, 'platform' => $validated['platform']],
+        );
+
+        return response()->json(['message' => 'Native push device saved.']);
+    }
+
+    public function unregisterNative(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'string', 'max:512']]);
+        NativePushDevice::query()
+            ->where('user_id', $request->user()->id)
+            ->where('token', $validated['token'])
+            ->delete();
+
+        return response()->json(['message' => 'Native push device removed.']);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

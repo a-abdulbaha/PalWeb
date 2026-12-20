@@ -31,7 +31,7 @@ self.addEventListener('push', (event) => {
         icon: data.icon,
         badge: data.badge || '/icons/icon-192.png',
         data: {
-            url: data.url,
+            url: data.url || data.data?.url || '/',
         },
     });
 
@@ -42,17 +42,23 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 
     const targetUrl = event.notification?.data?.url || '/';
+    const target = new URL(targetUrl, self.location.origin);
+    if (target.origin !== self.location.origin) {
+        target.pathname = '/';
+        target.search = '';
+        target.hash = '';
+    }
 
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
             for (const client of clientList) {
                 if ('focus' in client) {
-                    return client.focus();
+                    return client.navigate(target.href).then(() => client.focus());
                 }
             }
 
             if (clients.openWindow) {
-                return clients.openWindow(targetUrl);
+                return clients.openWindow(target.href);
             }
         }),
     );

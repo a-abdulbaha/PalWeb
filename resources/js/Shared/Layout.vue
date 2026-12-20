@@ -16,6 +16,7 @@ import {useI18n} from 'vue-i18n';
 import {useAcademyStateStore} from '../stores/AcademyStateStore.js';
 import {useNotifier} from '../composables/useNotifier.js';
 import {monitorPrivateChannelSubscription} from '../runtime/privateChannelSubscription.js';
+import {useRouter} from 'vue-router';
 
 const { locale } = useI18n();
 
@@ -31,6 +32,21 @@ const SearchStore = useSearchStore();
 const NotificationStore = useNotificationStore();
 const AcademyStateStore = useAcademyStateStore();
 const Notifier = useNotifier();
+const router = useRouter();
+
+const handleNativePush = (event) => {
+    const notification = event.detail;
+    if (notification?.title || notification?.body) {
+        Notifier.notify(`${notification.title ?? ''}${notification.title && notification.body ? ': ' : ''}${notification.body ?? ''}`);
+    }
+};
+
+const handleNativePushAction = async (event) => {
+    const path = event.detail?.url;
+    if (typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')) {
+        await router.push(path);
+    }
+};
 
 const { browserOnline } = useConnectionStatus(Echo);
 
@@ -88,6 +104,8 @@ const listenToUserChannel = (userId) => {
 
 onMounted(async () => {
     await NotificationStore.refreshBrowserSubscriptionState();
+    window.addEventListener('palweb:native-push', handleNativePush);
+    window.addEventListener('palweb:native-push-action', handleNativePushAction);
 });
 
 watch(
@@ -98,6 +116,8 @@ watch(
 
 onUnmounted(() => {
     leaveActiveUserChannel();
+    window.removeEventListener('palweb:native-push', handleNativePush);
+    window.removeEventListener('palweb:native-push-action', handleNativePushAction);
 });
 
 watch(browserOnline, (isOnline) => {

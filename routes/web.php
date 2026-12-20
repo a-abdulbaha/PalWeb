@@ -173,6 +173,8 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
             ->group(function () {
                 Route::post('/', 'store');
                 Route::delete('/', 'destroy');
+                Route::post('/native', 'registerNative');
+                Route::delete('/native', 'unregisterNative');
             });
     });
 

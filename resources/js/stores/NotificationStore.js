@@ -2,6 +2,7 @@ import {defineStore} from 'pinia';
 import {reactive, ref} from 'vue';
 import {disableWebPush, enableWebPush} from "../push.js";
 import {Capacitor} from '@capacitor/core';
+import {getNativePushController} from '../runtime/nativePush.js';
 
 export const useNotificationStore = defineStore('NotificationStore', () => {
     const notifications = reactive([]);
@@ -9,6 +10,7 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
     const currentBrowserSubscription = ref(null);
     const showPushSubscribeHint = ref(false);
     const isUpdatingBrowserSubscription = ref(false);
+    const currentNativeSubscribed = ref(false);
 
     const addNotification = ({message, type = 'success', duration = 3000} = {}) => {
         if (!message) {
@@ -36,7 +38,8 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
 
         if (Capacitor.isNativePlatform()) {
             showPushSubscribeHint.value = false;
-            return false;
+            currentNativeSubscribed.value = await getNativePushController()?.refresh() ?? false;
+            return currentNativeSubscribed.value;
         }
 
         if (!('serviceWorker' in navigator)) {
@@ -63,7 +66,21 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
     const toggleBrowserSubscription = async (enabled) => {
         if (Capacitor.isNativePlatform()) {
             showPushSubscribeHint.value = false;
-            return false;
+            const controller = getNativePushController();
+            if (!controller) {
+                const error = new Error();
+                error.code = 'native-not-ready';
+                throw error;
+            }
+            currentNativeSubscribed.value = enabled
+                ? await controller.enable()
+                : await controller.disable();
+            if (enabled && !currentNativeSubscribed.value) {
+                const error = new Error();
+                error.code = 'native-permission-denied';
+                throw error;
+            }
+            return currentNativeSubscribed.value;
         }
 
         if (isUpdatingBrowserSubscription.value) {
@@ -107,6 +124,7 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
         addNotification,
         removeNotification,
         currentBrowserSubscribed,
+        currentNativeSubscribed,
         currentBrowserSubscription,
         showPushSubscribeHint,
         refreshBrowserSubscriptionState,
