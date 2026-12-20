@@ -5,7 +5,7 @@ import {useNavigationStore} from '../stores/NavigationStore.js';
 import {useUserStore} from '../stores/UserStore.js';
 import {useNotifier} from './useNotifier.js';
 import {syncCsrfToken} from '../utils/csrfToken.js';
-import {clearNativeAuthToken} from '../http.js';
+import {clearNativeAuthToken, getNativeSessionVersion, saveNativeDiscordContext} from '../http.js';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
 
 export function useAuth() {
@@ -26,6 +26,7 @@ export function useAuth() {
 
         try {
             const native = isNativeApp();
+            const initiatingSessionVersion = native ? getNativeSessionVersion() : null;
             const { data } = await axios.get(native ? '/api/auth/discord/native' : '/api/auth/discord', {
                 params: {intent},
             });
@@ -33,6 +34,17 @@ export function useAuth() {
             if (data.redirect_url) {
                 if (intent === 'sign-in') NavigationStore.saveDiscordDestination();
                 if (native) {
+                    if (initiatingSessionVersion !== getNativeSessionVersion()) {
+                        if (intent === 'sign-in') NavigationStore.takeDestination({discord: true});
+                        Notifier.notify({key: 'oauth.discord.auth-failed', type: 'warning'});
+                        return;
+                    }
+                    const state = data.state || new URL(data.redirect_url).searchParams.get('state');
+                    if (!saveNativeDiscordContext(state, intent, initiatingSessionVersion)) {
+                        if (intent === 'sign-in') NavigationStore.takeDestination({discord: true});
+                        Notifier.notify({key: 'oauth.discord.auth-failed', type: 'error'});
+                        return;
+                    }
                     await Browser.open({url: data.redirect_url});
                 } else {
                     window.location.href = data.redirect_url;

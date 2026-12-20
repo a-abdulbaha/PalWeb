@@ -180,6 +180,7 @@ class OAuthController extends Controller
         return response()->json([
             'success' => true,
             'redirect_url' => $authorizationUrl,
+            'state' => $state,
         ]);
     }
 
@@ -198,12 +199,14 @@ class OAuthController extends Controller
         if (! is_array($transaction)
             || ! in_array($transaction['intent'] ?? null, ['sign-in', 'link'], true)
             || ($transaction['created_at'] ?? 0) < now()->subMinutes(10)->timestamp) {
-            return $this->redirectToNativeCompletion('invalid-state');
+            return $this->redirectToNativeCompletion('invalid-state', null, $state);
         }
 
         if ($request->has('error')) {
             return $this->redirectToNativeCompletion(
                 $request->query('error') === 'access_denied' ? 'cancelled' : 'failed',
+                null,
+                $state,
             );
         }
 
@@ -221,11 +224,11 @@ class OAuthController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Native Discord OAuth callback failed.', ['exception' => $e::class]);
 
-            return $this->redirectToNativeCompletion('failed');
+            return $this->redirectToNativeCompletion('failed', null, $state);
         }
 
         if (! in_array($result['outcome'], ['linked', 'signed-in'], true)) {
-            return $this->redirectToNativeCompletion($result['outcome']);
+            return $this->redirectToNativeCompletion($result['outcome'], null, $state);
         }
 
         $handoff = bin2hex(random_bytes(32));
@@ -234,7 +237,7 @@ class OAuthController extends Controller
             'intent' => $transaction['intent'],
         ], now()->addMinutes(3));
 
-        return $this->redirectToNativeCompletion(null, $handoff);
+        return $this->redirectToNativeCompletion(null, $handoff, $state);
     }
 
     public function completeNative(Request $request): JsonResponse
@@ -343,12 +346,13 @@ class OAuthController extends Controller
         return Cache::lock($key.':lock', 5)->block(5, fn () => Cache::pull($key));
     }
 
-    private function redirectToNativeCompletion(?string $outcome, ?string $handoff = null): RedirectResponse
+    private function redirectToNativeCompletion(?string $outcome, ?string $handoff = null, ?string $state = null): RedirectResponse
     {
         $completionUrl = config('services.discord.native_completion');
         $fragment = array_filter([
             'outcome' => $outcome,
             'handoff' => $handoff,
+            'state' => is_string($state) && preg_match('/^[a-f0-9]{64}$/', $state) ? $state : null,
         ]);
 
         return redirect()->away($completionUrl.'#'.http_build_query($fragment));

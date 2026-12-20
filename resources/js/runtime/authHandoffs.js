@@ -1,7 +1,13 @@
 import {App as CapacitorApp} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
-import {getNativeSessionVersion, nativeAuthExpiredEvent, storeNativeAuthToken} from '../http.js';
+import {
+    clearNativeDiscordContext,
+    getNativeDiscordContext,
+    getNativeSessionVersion,
+    nativeAuthExpiredEvent,
+    storeNativeAuthToken,
+} from '../http.js';
 import {useNotificationStore} from '../stores/NotificationStore.js';
 import {useNavigationStore} from '../stores/NavigationStore.js';
 import {useUserStore} from '../stores/UserStore.js';
@@ -73,23 +79,28 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         pendingNativeActions.set(url.href, {url: url.href, expiresAt});
     };
 
-    const handleNativeDiscordCompletion = async (completionParams, handoff) => {
-        const sessionVersion = getNativeSessionVersion();
+    const handleNativeDiscordCompletion = async (completionParams, handoff, context) => {
         await Browser.close().catch(() => {});
 
         let outcome = completionParams.get('outcome');
 
-        if (handoff) {
+        if (handoff && (!context || context.sessionVersion !== getNativeSessionVersion())) {
+            outcome = 'failed';
+            console.warn('Discord completion ignored because its initiating session is no longer active.');
+        } else if (handoff) {
             try {
                 await httpReady;
                 const {data} = await axios.post('/api/auth/discord/native/complete', {handoff});
                 if (!data.token || !data.user?.id) throw new Error('Incomplete Discord authentication response');
-                if (!await storeNativeAuthToken(data.token, sessionVersion)) return;
-
-                const store = useUserStore(pinia);
-                store.setUser(data.user);
-                onDiscordAuthenticated(store.user);
-                outcome = data.outcome;
+                if (!await storeNativeAuthToken(data.token, context.sessionVersion)) {
+                    outcome = 'failed';
+                    console.warn('Discord completion was not applied because the native account changed.');
+                } else {
+                    const store = useUserStore(pinia);
+                    store.setUser(data.user);
+                    onDiscordAuthenticated(store.user);
+                    outcome = data.outcome;
+                }
             } catch (error) {
                 if (isTemporaryConnectivityFailure(error)) {
                     retainNativeAction(new URL(`https://palweb.app/auth/discord/complete#${completionParams.toString()}`), Date.now() + 3 * 60_000);
@@ -116,6 +127,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         notify(pinia, i18n, notification[0], notification[1]);
 
         const navigation = useNavigationStore(pinia);
+        if (handoff && outcome !== 'signed-in') navigation.takeDestination({discord: true});
         const destination = outcome === 'signed-in' ? navigation.takeDestination({discord: true}) : null;
         if (outcome === 'signed-in') navigation.showSignIn = false;
         await router.replace(destination ?? {name: 'homepage'});
@@ -207,13 +219,16 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
                 // Capacitor can deliver the same launch through both URL APIs.
                 const params = new URLSearchParams(url.hash.slice(1));
                 const handoff = params.get('handoff');
+                const state = params.get('state');
                 if (handoff && (handledDiscordHandoffs.has(handoff) || processingDiscordHandoffs.has(handoff))) return true;
                 if (handoff) processingDiscordHandoffs.add(handoff);
-                const completed = await handleNativeDiscordCompletion(params, handoff);
+                const context = getNativeDiscordContext(state);
+                const completed = await handleNativeDiscordCompletion(params, handoff, context);
                 if (handoff) {
                     processingDiscordHandoffs.delete(handoff);
                     if (completed) handledDiscordHandoffs.add(handoff);
                 }
+                if (completed && state) clearNativeDiscordContext(state);
                 return completed;
             }
 

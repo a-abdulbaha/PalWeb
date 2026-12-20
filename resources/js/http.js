@@ -12,8 +12,29 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_WEB
 const nativeAuthExpiredEvent = 'palweb:native-auth-expired';
 
 let nativeAuthToken = null;
-let nativeSessionVersion = 0;
+const nativeSessionVersionKey = 'palweb.native.session-version';
+const nativeDiscordContextsKey = 'palweb.native.discord-contexts';
+const readNativeSessionVersion = () => {
+    if (!isNativeApp()) return 0;
+    try {
+        const value = Number(localStorage.getItem(nativeSessionVersionKey));
+        return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    } catch {
+        return 0;
+    }
+};
+let nativeSessionVersion = readNativeSessionVersion();
 let nativeTokenReady = Promise.resolve();
+
+function advanceNativeSessionVersion() {
+    nativeSessionVersion++;
+    if (!isNativeApp()) return;
+    try {
+        localStorage.setItem(nativeSessionVersionKey, String(nativeSessionVersion));
+    } catch (error) {
+        console.warn('Unable to persist native session version:', error?.message);
+    }
+}
 
 function isNativeWebViewOrigin() {
     return isNativeApp();
@@ -70,7 +91,7 @@ async function expireNativeAuth(config) {
             if (!nativeAuthToken || authorization !== `Bearer ${nativeAuthToken}`) return;
 
             nativeAuthToken = null;
-            nativeSessionVersion++;
+            advanceNativeSessionVersion();
             window.dispatchEvent(new Event(nativeAuthExpiredEvent));
             await removeNativeAuthToken();
         });
@@ -168,6 +189,45 @@ export function getNativeSessionVersion() {
     return nativeSessionVersion;
 }
 
+export function saveNativeDiscordContext(state, intent, sessionVersion) {
+    if (!isNativeApp() || !/^[a-f0-9]{64}$/.test(state) || !['sign-in', 'link'].includes(intent)) return false;
+    try {
+        const contexts = JSON.parse(localStorage.getItem(nativeDiscordContextsKey) || '{}');
+        const now = Date.now();
+        for (const [key, value] of Object.entries(contexts)) {
+            if (!value || value.expiresAt <= now) delete contexts[key];
+        }
+        contexts[state] = {intent, sessionVersion, expiresAt: now + 10 * 60_000};
+        localStorage.setItem(nativeDiscordContextsKey, JSON.stringify(contexts));
+        return true;
+    } catch (error) {
+        console.warn('Unable to persist native Discord sign-in context:', error?.message);
+        return false;
+    }
+}
+
+export function getNativeDiscordContext(state) {
+    if (!isNativeApp() || !/^[a-f0-9]{64}$/.test(state)) return null;
+    try {
+        const contexts = JSON.parse(localStorage.getItem(nativeDiscordContextsKey) || '{}');
+        const context = contexts[state];
+        return context && context.expiresAt > Date.now() ? context : null;
+    } catch {
+        return null;
+    }
+}
+
+export function clearNativeDiscordContext(state) {
+    if (!isNativeApp() || !/^[a-f0-9]{64}$/.test(state)) return;
+    try {
+        const contexts = JSON.parse(localStorage.getItem(nativeDiscordContextsKey) || '{}');
+        delete contexts[state];
+        localStorage.setItem(nativeDiscordContextsKey, JSON.stringify(contexts));
+    } catch {
+        // Expired contexts are also removed when a later OAuth attempt starts.
+    }
+}
+
 export function storeNativeAuthToken(token, expectedVersion) {
     return updateNativeToken(async () => {
         // A different sign-in or explicit sign-out supersedes a pending OAuth return.
@@ -175,14 +235,14 @@ export function storeNativeAuthToken(token, expectedVersion) {
 
         await saveNativeAuthToken(token);
         nativeAuthToken = token;
-        nativeSessionVersion++;
+        advanceNativeSessionVersion();
         return true;
     });
 }
 
 export function clearNativeAuthToken() {
     return updateNativeToken(async () => {
-        nativeSessionVersion++;
+        advanceNativeSessionVersion();
         nativeAuthToken = null;
         await removeNativeAuthToken();
     });
