@@ -62,6 +62,16 @@ function isDiscordCompletionUrl(url) {
 
 export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscordAuthenticated}) {
     const handledDiscordHandoffs = new Set();
+    const processingDiscordHandoffs = new Set();
+    const pendingNativeActions = new Map();
+
+    const isTemporaryConnectivityFailure = error => !error?.response
+        || error.response.status === 408
+        || error.response.status === 429
+        || error.response.status >= 500;
+    const retainNativeAction = (url, expiresAt = Date.now() + 10 * 60_000) => {
+        pendingNativeActions.set(url.href, {url: url.href, expiresAt});
+    };
 
     const handleNativeDiscordCompletion = async (completionParams, handoff) => {
         const sessionVersion = getNativeSessionVersion();
@@ -81,6 +91,11 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
                 onDiscordAuthenticated(store.user);
                 outcome = data.outcome;
             } catch (error) {
+                if (isTemporaryConnectivityFailure(error)) {
+                    retainNativeAction(new URL(`https://palweb.app/auth/discord/complete#${completionParams.toString()}`), Date.now() + 3 * 60_000);
+                    console.warn('Discord completion is pending connectivity recovery:', error?.code ?? error?.message);
+                    return false;
+                }
                 outcome = error?.response?.data?.outcome || 'failed';
                 console.error('Failed to finish native Discord authentication:', error?.response?.status ?? error?.message);
             }
@@ -104,6 +119,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         const destination = outcome === 'signed-in' ? navigation.takeDestination({discord: true}) : null;
         if (outcome === 'signed-in') navigation.showSignIn = false;
         await router.replace(destination ?? {name: 'homepage'});
+        return true;
     };
 
     const handlePasswordResetUrl = async (url) => {
@@ -120,7 +136,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
 
     const handleEmailVerificationUrl = async (url) => {
         if (!isEmailVerificationUrl(url)) {
-            return;
+            return true;
         }
 
         await httpReady;
@@ -137,6 +153,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         } catch (error) {
             status = error.response?.status;
             console.warn('Email verification request failed:', status ?? error.code);
+            if (isTemporaryConnectivityFailure(error)) return false;
         }
 
         // Verification can be committed even if the response never arrives.
@@ -149,6 +166,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
             }
         } catch (error) {
             console.warn('Unable to refresh verification state:', error.response?.status ?? error.code);
+            if (isTemporaryConnectivityFailure(error)) return false;
             if (store.user === previous && String(previous?.id) === accountId
                 && ['verified', 'already_verified'].includes(outcome)) {
                 store.setUser({...previous, is_verified: true});
@@ -169,13 +187,19 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
                 ? 'components.nav-auth.notifications.email-verification-failed'
                 : 'components.nav-auth.notifications.email-verification-unconfirmed', 'error');
         }
+        return rejected || outcome === 'verified' || outcome === 'already_verified' || status === 422;
     };
 
     const handleNativeUrl = async (rawUrl) => {
         const url = parseTrustedHttpsUrl(rawUrl);
 
         if (!url) {
-            return;
+            return true;
+        }
+
+        if (!navigator.onLine) {
+            retainNativeAction(url);
+            return false;
         }
 
         try {
@@ -183,21 +207,52 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
                 // Capacitor can deliver the same launch through both URL APIs.
                 const params = new URLSearchParams(url.hash.slice(1));
                 const handoff = params.get('handoff');
-                if (handoff && handledDiscordHandoffs.has(handoff)) return;
-                if (handoff) handledDiscordHandoffs.add(handoff);
-                await handleNativeDiscordCompletion(params, handoff);
-                return;
+                if (handoff && (handledDiscordHandoffs.has(handoff) || processingDiscordHandoffs.has(handoff))) return true;
+                if (handoff) processingDiscordHandoffs.add(handoff);
+                const completed = await handleNativeDiscordCompletion(params, handoff);
+                if (handoff) {
+                    processingDiscordHandoffs.delete(handoff);
+                    if (completed) handledDiscordHandoffs.add(handoff);
+                }
+                return completed;
             }
 
-            await handlePasswordResetUrl(url);
-            await handleEmailVerificationUrl(url);
+            if (isPasswordResetUrl(url)) {
+                await handlePasswordResetUrl(url);
+                return true;
+            }
+            return await handleEmailVerificationUrl(url);
         } catch (error) {
+            if (isTemporaryConnectivityFailure(error)) {
+                retainNativeAction(url);
+                console.warn('Authentication link is pending connectivity recovery:', error?.code ?? error?.message);
+                return false;
+            }
             if (isEmailVerificationUrl(url)) {
                 notify(pinia, i18n, 'components.nav-auth.notifications.email-verification-unconfirmed', 'error');
                 console.error('Failed to process native email verification link:', error?.response?.status ?? error?.message);
             } else {
                 console.error('Failed to process native password reset link:', error?.name ?? 'Unknown error');
             }
+            return true;
+        }
+    };
+
+    let flushingNativeActions = false;
+    const retryPendingNativeActions = async () => {
+        if (flushingNativeActions || !navigator.onLine) return;
+        flushingNativeActions = true;
+        try {
+            for (const [key, pending] of [...pendingNativeActions]) {
+                if (pending.expiresAt <= Date.now()) {
+                    pendingNativeActions.delete(key);
+                    continue;
+                }
+                const completed = await handleNativeUrl(pending.url);
+                if (completed) pendingNativeActions.delete(key);
+            }
+        } finally {
+            flushingNativeActions = false;
         }
     };
 
@@ -282,6 +337,11 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
         .catch((error) => {
             console.error('Failed to read the native launch URL:', error?.message);
         });
+    const onConnectivityRestored = () => { retryPendingNativeActions(); };
+    window.addEventListener('online', onConnectivityRestored);
+    CapacitorApp.addListener('appStateChange', ({isActive}) => {
+        if (isActive) retryPendingNativeActions();
+    }).catch(error => console.warn('Unable to register auth handoff resume listener:', error.message));
 
     const handleNativeAuthExpired = () => {
         const store = useUserStore(pinia);
@@ -295,6 +355,7 @@ export function initializeAuthHandoffs({pinia, router, httpReady, i18n, onDiscor
 
     const dispose = async () => {
         removeAfterEach();
+        window.removeEventListener('online', onConnectivityRestored);
         window.removeEventListener(nativeAuthExpiredEvent, handleNativeAuthExpired);
         await launchUrl;
         const listener = await appUrlListener;

@@ -1,7 +1,7 @@
 <script setup>
 import {useForm} from '../../composables/useForm.js';
 import {useUserStore} from '../../stores/UserStore.js';
-import {computed, ref, watch} from 'vue';
+import {computed, onBeforeUnmount, ref, watch} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
 import {Capacitor} from '@capacitor/core';
 import {storeNativeAuthToken} from '../../http.js';
@@ -41,6 +41,12 @@ const resetLinkValid = ref(false);
 const isResetRoute = computed(() => route.name === 'password.reset');
 
 let resetLinkCheckId = 0;
+const resetLinkRetry = ref(0);
+const retryResetLinkCheck = () => {
+    if (isResetRoute.value) resetLinkRetry.value++;
+};
+window.addEventListener('online', retryResetLinkCheck);
+onBeforeUnmount(() => window.removeEventListener('online', retryResetLinkCheck));
 
 const returnHome = async (signedIn = false) => {
     Notifier.notify({
@@ -55,7 +61,7 @@ const returnHome = async (signedIn = false) => {
     }
 };
 
-watch(() => [route.name, props.token, props.email], async ([routeName, token, email]) => {
+watch(() => [route.name, props.token, props.email, resetLinkRetry.value], async ([routeName, token, email]) => {
     const checkId = ++resetLinkCheckId;
 
     if (routeName !== 'password.reset') {
