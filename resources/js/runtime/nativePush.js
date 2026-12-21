@@ -60,7 +60,7 @@ export function initializeNativePush({store, router, startup}) {
         enabled = false;
         localStorage.setItem(preferenceKey, 'false');
         await PushNotifications.unregister();
-        return true;
+        return false;
     };
 
     const unregisterForSignOut = async () => {
