@@ -103,7 +103,7 @@ const listenToUserChannel = (userId) => {
 };
 
 onMounted(async () => {
-    await NotificationStore.refreshBrowserSubscriptionState();
+    await NotificationStore.refreshBrowserSubscriptionState({user: UserStore.user});
     window.addEventListener('palweb:native-push', handleNativePush);
     window.addEventListener('palweb:native-push-action', handleNativePushAction);
 });

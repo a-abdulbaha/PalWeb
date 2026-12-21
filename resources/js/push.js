@@ -33,9 +33,26 @@ export async function enableWebPush() {
         applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
     });
 
-    const {data} = await axios.post('/api/push-subscriptions', subscription.toJSON());
+    const {data} = await attachWebPushSubscription(subscription);
 
     return data;
+}
+
+export async function getWebPushSubscription() {
+    if (Capacitor.isNativePlatform() || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        return null;
+    }
+
+    const registration = await navigator.serviceWorker.getRegistration();
+    return registration?.pushManager.getSubscription() ?? null;
+}
+
+export async function attachWebPushSubscription(subscription) {
+    const payload = typeof subscription?.toJSON === 'function'
+        ? subscription.toJSON()
+        : subscription;
+    const {data} = await axios.post('/api/push-subscriptions', payload);
+    return {data};
 }
 
 export async function disableWebPush() {

@@ -42,6 +42,11 @@
 
                 if (locales.includes(locale)) {
                     root.lang = locale;
+                } else {
+                    const deviceLocale = (navigator.languages || [navigator.language])
+                        .map((value) => value.toLowerCase().replace('_', '-').split('-')[0])
+                        .find((value) => locales.includes(value));
+                    if (deviceLocale) root.lang = deviceLocale;
                 }
             } catch (error) {
             }

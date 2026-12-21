@@ -37,12 +37,18 @@ class AuthenticatedSessionController extends Controller
     public function destroy(Request $request): JsonResponse
     {
         $user = $request->user();
-        $validated = $request->validate(['native_push_token' => ['nullable', 'string', 'max:512']]);
+        $validated = $request->validate([
+            'native_push_token' => ['nullable', 'string', 'max:512'],
+            'browser_push_endpoint' => ['nullable', 'string', 'max:4096'],
+        ]);
         if ($user && ! empty($validated['native_push_token'])) {
             NativePushDevice::query()
                 ->where('user_id', $user->id)
                 ->where('token', $validated['native_push_token'])
                 ->delete();
+        }
+        if ($user && ! empty($validated['browser_push_endpoint'])) {
+            $user->deletePushSubscription($validated['browser_push_endpoint']);
         }
         $accessToken = $user?->currentAccessToken();
         $tokenModel = Sanctum::personalAccessTokenModel();

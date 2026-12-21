@@ -8,6 +8,7 @@ import {syncCsrfToken} from '../utils/csrfToken.js';
 import {clearNativeAuthToken, getNativeSessionVersion, saveNativeDiscordContext} from '../http.js';
 import {isNativeApp} from '../utils/nativeAuthToken.js';
 import {getNativePushController} from '../runtime/nativePush.js';
+import {getWebPushSubscription} from '../push.js';
 
 export function useAuth() {
     const router = useRouter();
@@ -106,16 +107,24 @@ export function useAuth() {
 
         try {
             let nativePushToken = null;
+            let browserPushEndpoint = null;
             if (isNativeApp()) {
                 try {
                     nativePushToken = await getNativePushController()?.unregisterForSignOut() ?? null;
                 } catch (error) {
                     console.warn('Unable to detach native push token during sign-out:', error.response?.status ?? error.message);
                 }
+            } else {
+                try {
+                    browserPushEndpoint = (await getWebPushSubscription())?.endpoint ?? null;
+                } catch (error) {
+                    console.warn('Unable to read browser push subscription during sign-out:', error.message);
+                }
             }
 
             const { data } = await axios.post('/api/auth/signout', {
                 native_push_token: nativePushToken,
+                browser_push_endpoint: browserPushEndpoint,
             });
 
             if (isNativeApp()) {

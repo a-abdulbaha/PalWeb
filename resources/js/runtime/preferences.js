@@ -91,7 +91,6 @@ export function initializeClientLocale(i18n) {
     return applyLocale(
         i18n,
         storedLocale()
-            ?? normalizeLocale(document.documentElement.lang)
             ?? browserLocale()
             ?? defaultLocale,
     );
@@ -100,9 +99,6 @@ export function initializeClientLocale(i18n) {
 export function initializeClientTheme() {
     return applyTheme(
         storedTheme()
-            ?? normalizeTheme([...document.documentElement.classList]
-                .find((className) => className.startsWith('theme-'))
-                ?.replace('theme-', ''))
             ?? defaultTheme,
     );
 }
@@ -123,28 +119,32 @@ function pendingThemeFor(user) {
 }
 
 export function reconcileLocaleWithUser(i18n, user) {
+    if (!user) {
+        return applyLocale(i18n, storedLocale() ?? browserLocale() ?? defaultLocale);
+    }
+
     const pending = pendingLocaleFor(user);
     if (pending) {
-        return applyLocale(i18n, pending);
+        return applyLocale(i18n, pending, {persist: false});
     }
 
     const userLocale = normalizeLocale(user?.language);
 
-    if (!userLocale) {
-        return i18n.global.locale.value;
-    }
-
-    return applyLocale(i18n, userLocale);
+    return applyLocale(i18n, userLocale ?? storedLocale() ?? browserLocale() ?? defaultLocale, {persist: false});
 }
 
 export function reconcileThemeWithUser(user) {
+    if (!user) {
+        return initializeClientTheme();
+    }
+
     const userTheme = pendingThemeFor(user) ?? normalizeTheme(user?.preferences?.theme);
 
     if (!userTheme) {
-        return storedTheme() ?? defaultTheme;
+        return applyTheme(storedTheme() ?? defaultTheme, {persist: false});
     }
 
-    return applyTheme(userTheme);
+    return applyTheme(userTheme, {persist: false});
 }
 
 export function reconcileUserInterfacePreferencesWithUser(i18n, user) {
@@ -207,7 +207,7 @@ export async function flushUserInterfacePreferenceSync(user = null) {
 }
 
 export async function changeApplicationLocale(i18n, locale, user = null) {
-    const nextLocale = applyLocale(i18n, locale);
+    const nextLocale = applyLocale(i18n, locale, {persist: !user});
 
     if (!user) return nextLocale;
 
@@ -227,7 +227,7 @@ export async function changeApplicationLocale(i18n, locale, user = null) {
 }
 
 export async function changeApplicationTheme(theme, user = null) {
-    const nextTheme = applyTheme(theme);
+    const nextTheme = applyTheme(theme, {persist: !user});
 
     if (user) setStoredValue(pendingThemeSyncStorageKey(user), nextTheme);
 

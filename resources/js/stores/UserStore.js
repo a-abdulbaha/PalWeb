@@ -2,6 +2,8 @@ import {defineStore} from 'pinia';
 import {computed, ref, watch} from 'vue';
 import {useNotificationStore} from "./NotificationStore.js";
 import {useUser} from "../composables/users/useUser.js";
+import i18n from '../i18n.js';
+import {reconcileUserInterfacePreferencesWithUser} from '../runtime/preferences.js';
 
 export const useUserStore = defineStore('UserStore', () => {
     const currentUser = ref(null);
@@ -38,6 +40,9 @@ export const useUserStore = defineStore('UserStore', () => {
         userVersion++;
         hasFetchedCurrentUser.value = true;
         currentUser.value = newUser || null;
+        if (!newUser) {
+            reconcileUserInterfacePreferencesWithUser(i18n, null);
+        }
     };
 
     const clearUser = () => {
@@ -78,7 +83,7 @@ export const useUserStore = defineStore('UserStore', () => {
         () => user.value?.id,
         async (newId, oldId) => {
             if (newId !== oldId) {
-                await NotificationStore.refreshBrowserSubscriptionState();
+                await NotificationStore.refreshBrowserSubscriptionState({user: user.value});
             }
         }
     );

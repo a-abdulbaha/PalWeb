@@ -1,6 +1,6 @@
 import {defineStore} from 'pinia';
 import {reactive, ref} from 'vue';
-import {disableWebPush, enableWebPush} from "../push.js";
+import {attachWebPushSubscription, disableWebPush, enableWebPush} from "../push.js";
 import {Capacitor} from '@capacitor/core';
 import {getNativePushController} from '../runtime/nativePush.js';
 
@@ -32,7 +32,7 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
         }
     };
 
-    const refreshBrowserSubscriptionState = async () => {
+    const refreshBrowserSubscriptionState = async ({user = null} = {}) => {
         currentBrowserSubscribed.value = false;
         currentBrowserSubscription.value = null;
 
@@ -57,6 +57,16 @@ export const useNotificationStore = defineStore('NotificationStore', () => {
 
         currentBrowserSubscription.value = subscription;
         currentBrowserSubscribed.value = !!subscription;
+
+        // The browser subscription persists across sign-out. Associate it only
+        // while the application has an authenticated user.
+        if (subscription && user) {
+            try {
+                await attachWebPushSubscription(subscription);
+            } catch (error) {
+                console.warn('Unable to associate browser push subscription with the signed-in user:', error.response?.status ?? error.message);
+            }
+        }
 
         showPushSubscribeHint.value = !currentBrowserSubscribed.value;
 
