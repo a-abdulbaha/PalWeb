@@ -45,7 +45,7 @@
             "test-private-notification": "اختبار الإشعار الخاصّ",
             "test-private-notification-failed": "تعذّر طلب اختبار القناة الخاصّة.",
             "test-push-notification": "اختبار الإشعار الفوريّ",
-            "test-push-notification-requested": "طُلب اختبار الإشعار. تحقّق من جهازك.",
+            "test-push-notification-waiting": "سيصل الاختبار بعد نحو 5 ثوانٍ. يمكنك وضع بالويب في الخلفية أو إغلاقه الآن.",
             "test-push-notification-unavailable": "فعّل الإشعارات الفوريّة في الإعدادات لاختبارها.",
             "test-push-notification-failed": "تعذّر إرسال اختبار الإشعار الفوريّ.",
             "send-mail": "إرسال بريد إلكترونيّ",

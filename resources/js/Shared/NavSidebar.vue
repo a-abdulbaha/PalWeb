@@ -81,8 +81,8 @@ const testPushNotification = async () => {
 
     testingPushNotification.value = true;
     try {
+        Notifier.notify({key: 'nav.sidebar.test-push-notification-waiting', type: 'info'});
         await axios.post('/api/admin/test-push-notification');
-        Notifier.notify({key: 'nav.sidebar.test-push-notification-requested', type: 'success'});
     } catch (error) {
         console.warn('Push notification test failed:', error.response?.status ?? error.code);
         Notifier.notify({

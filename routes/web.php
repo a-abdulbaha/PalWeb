@@ -353,6 +353,7 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
                         ], 422);
                     }
 
+                    sleep(5);
                     $user->notify(new TestPushNotification);
 
                     return response()->noContent();

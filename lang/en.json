@@ -45,7 +45,7 @@
             "test-private-notification": "Test Private Notification",
             "test-private-notification-failed": "Could not request the private channel test.",
             "test-push-notification": "Test Push Notification",
-            "test-push-notification-requested": "Push notification test requested. Check your device.",
+            "test-push-notification-waiting": "Test push will arrive in about 5 seconds. You can background or close PalWeb now.",
             "test-push-notification-unavailable": "Enable push notifications in Settings to test them.",
             "test-push-notification-failed": "Could not send the push notification test.",
             "send-mail": "Send Mail",
