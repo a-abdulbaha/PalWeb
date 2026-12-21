@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\NativePushDevice;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use RuntimeException;
 
 class NativePushService
@@ -13,7 +15,11 @@ class NativePushService
     {
         $project = config('services.firebase.project_id');
         if ($device->platform === 'ios') {
-            $response = Http::withToken($this->apnsToken())
+            $payload = [
+                'aps' => ['alert' => ['title' => $message['title'], 'body' => $message['body']], 'sound' => 'default'],
+                ...($message['data'] ?? []),
+            ];
+            $response = $this->sendWithRetry(fn () => Http::withToken($this->apnsToken())
                 ->withOptions(['version' => '2.0'])
                 ->withHeaders([
                     'apns-topic' => config('services.apns.topic'),
@@ -21,10 +27,9 @@ class NativePushService
                     'apns-priority' => '10',
                 ])
                 ->acceptJson()
-                ->post($this->apnsEndpoint().'/3/device/'.$device->token, [
-                    'aps' => ['alert' => ['title' => $message['title'], 'body' => $message['body']], 'sound' => 'default'],
-                    ...($message['data'] ?? []),
-                ]);
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->post($this->apnsEndpoint().'/3/device/'.$device->token, $payload));
         } else {
             $payload = ['message' => [
                 'token' => $device->token,
@@ -33,8 +38,10 @@ class NativePushService
                 'android' => ['priority' => 'HIGH', 'notification' => ['channel_id' => 'palweb_reminders', 'icon' => 'ic_stat_palweb']],
             ]];
             if (! $project) throw new RuntimeException('Firebase project is not configured.');
-            $response = Http::withToken($this->firebaseToken())->acceptJson()
-                ->post("https://fcm.googleapis.com/v1/projects/{$project}/messages:send", $payload);
+            $response = $this->sendWithRetry(fn () => Http::withToken($this->firebaseToken())->acceptJson()
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->post("https://fcm.googleapis.com/v1/projects/{$project}/messages:send", $payload));
         }
 
         if ($response->successful()) {
@@ -50,6 +57,29 @@ class NativePushService
         }
 
         $response->throw();
+    }
+
+    /** Retry only network failures and provider responses that may recover. */
+    private function sendWithRetry(callable $send): Response
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $response = $send();
+            } catch (ConnectionException $exception) {
+                if ($attempt >= 3) {
+                    throw $exception;
+                }
+
+                usleep(250_000 * $attempt);
+                continue;
+            }
+
+            if ((! $response->serverError() && $response->status() !== 429) || $attempt >= 3) {
+                return $response;
+            }
+
+            usleep(250_000 * $attempt);
+        }
     }
 
     private function firebaseToken(): string

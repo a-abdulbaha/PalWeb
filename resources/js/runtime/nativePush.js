@@ -17,7 +17,7 @@ export function initializeNativePush({store, router, startup}) {
     const preferenceKey = 'palweb.native.push-enabled';
     let enabled = localStorage.getItem(preferenceKey) === 'true';
     const syncToken = async () => {
-        if (!active || !token) return;
+        if (!active || !enabled || !token) return;
         if (!store.user) return;
         syncPromise = syncPromise.then(() => axios.post('/api/push-subscriptions/native', {
             token,
@@ -34,6 +34,7 @@ export function initializeNativePush({store, router, startup}) {
         }
         if (permission.receive !== 'granted') {
             enabled = false;
+            localStorage.setItem(preferenceKey, 'false');
             return false;
         }
 
