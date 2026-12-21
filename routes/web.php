@@ -36,6 +36,7 @@ use App\Http\Controllers\Workbench\SoundBoothController;
 use App\Http\Resources\AudioResource;
 use App\Models\Pronunciation;
 use App\Models\Sentence;
+use App\Notifications\TestPushNotification;
 use App\Services\SentenceService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
@@ -337,10 +338,22 @@ Route::prefix('/api')->middleware('sanctum.optional')->group(function () {
 
         Route::middleware(['admin'])->group(function () {
             Route::prefix('/admin')->group(function () {
-                Route::post('/private-notification', function (Illuminate\Http\Request $request) {
+                Route::post('/test-private-notification', function (Illuminate\Http\Request $request) {
                     UserNotificationSent::dispatch($request->user()->id, [
-                        'key' => 'nav.sidebar.private-notification',
+                        'key' => 'nav.sidebar.test-private-notification',
                     ]);
+
+                    return response()->noContent();
+                });
+                Route::post('/test-push-notification', function (Illuminate\Http\Request $request) {
+                    $user = $request->user();
+                    if (! $user->pushSubscriptions()->exists() && ! $user->nativePushDevices()->exists()) {
+                        return response()->json([
+                            'message' => __('notifications.test_push.no_subscription'),
+                        ], 422);
+                    }
+
+                    $user->notify(new TestPushNotification);
 
                     return response()->noContent();
                 });

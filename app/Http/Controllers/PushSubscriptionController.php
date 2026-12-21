@@ -50,14 +50,13 @@ class PushSubscriptionController extends Controller
             'locale' => ['nullable', 'in:en,es,ar'],
         ]);
 
-        $resolvedLocale = $validated['locale'] ?? $request->getPreferredLanguage(['en', 'es', 'ar']) ?? 'en';
-
-        $request->user()->updatePushSubscription(
+        $subscription = $request->user()->updatePushSubscription(
             $validated['endpoint'],
             $validated['keys']['p256dh'],
             $validated['keys']['auth'],
-            $resolvedLocale
         );
+        $subscription->locale = $validated['locale'] ?? $request->getPreferredLanguage(['en', 'es', 'ar']) ?? 'en';
+        $subscription->save();
 
         return response()->json([
             'message' => 'Push subscription saved.',

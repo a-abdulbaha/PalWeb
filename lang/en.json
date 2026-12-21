@@ -42,9 +42,12 @@
                 "subtitle": "for Teachers only"
             },
             "my-admin": "myAdmin",
-            "push-private-notification": "Push Private Notification",
-            "private-notification": "This is a notification on a private channel.",
-            "private-notification-failed": "Could not request a private notification.",
+            "test-private-notification": "Test Private Notification",
+            "test-private-notification-failed": "Could not request the private channel test.",
+            "test-push-notification": "Test Push Notification",
+            "test-push-notification-requested": "Push notification test requested. Check your device.",
+            "test-push-notification-unavailable": "Enable push notifications in Settings to test them.",
+            "test-push-notification-failed": "Could not send the push notification test.",
             "send-mail": "Send Mail",
             "view-feedback": "View Feedback",
             "admin-actions": {

@@ -51,26 +51,48 @@ const toSection = async (section, key) => {
     carouselRef.value?.slideTo(key);
 };
 
-const sendingPrivateNotification = ref(false);
+const testingPrivateNotification = ref(false);
 
-const pushPrivateNotification = async () => {
-    if (sendingPrivateNotification.value) return;
+const testPrivateNotification = async () => {
+    if (testingPrivateNotification.value) return;
 
-    sendingPrivateNotification.value = true;
+    testingPrivateNotification.value = true;
     try {
-        const {status} = await axios.post('/api/admin/private-notification');
+        const {status} = await axios.post('/api/admin/test-private-notification');
         const {pusher} = window.Echo.connector;
-        console.info('Private notification request', {
+        console.info('Private channel test request', {
             status,
             host: pusher.config.wsHost,
             connection: pusher.connection.state,
             subscribed: !!pusher.channel(`private-users.${UserStore.user.id}`)?.subscribed,
         });
     } catch (error) {
-        console.warn('Private notification request failed:', error.response?.status ?? error.code);
-        Notifier.notify({key: 'nav.sidebar.private-notification-failed', type: 'error'});
+        console.warn('Private channel test request failed:', error.response?.status ?? error.code);
+        Notifier.notify({key: 'nav.sidebar.test-private-notification-failed', type: 'error'});
     } finally {
-        sendingPrivateNotification.value = false;
+        testingPrivateNotification.value = false;
+    }
+};
+
+const testingPushNotification = ref(false);
+
+const testPushNotification = async () => {
+    if (testingPushNotification.value) return;
+
+    testingPushNotification.value = true;
+    try {
+        await axios.post('/api/admin/test-push-notification');
+        Notifier.notify({key: 'nav.sidebar.test-push-notification-requested', type: 'success'});
+    } catch (error) {
+        console.warn('Push notification test failed:', error.response?.status ?? error.code);
+        Notifier.notify({
+            key: error.response?.status === 422
+                ? 'nav.sidebar.test-push-notification-unavailable'
+                : 'nav.sidebar.test-push-notification-failed',
+            type: error.response?.status === 422 ? 'warning' : 'error',
+        });
+    } finally {
+        testingPushNotification.value = false;
     }
 };
 
@@ -345,8 +367,11 @@ onMounted(() => {
                 <div v-if="UserStore.isSuperuser && UserStore.user.is_verified" class="nav-user-menu">
                     <div class="nav-user-menu-head">{{ $t('nav.sidebar.my-admin') }}</div>
                     <div class="nav-user-menu-items">
-                        <button :disabled="sendingPrivateNotification" @click="pushPrivateNotification">
-                            {{ $t('nav.sidebar.push-private-notification') }}
+                        <button :disabled="testingPrivateNotification" @click="testPrivateNotification">
+                            {{ $t('nav.sidebar.test-private-notification') }}
+                        </button>
+                        <button :disabled="testingPushNotification" @click="testPushNotification">
+                            {{ $t('nav.sidebar.test-push-notification') }}
                         </button>
                         <button @click="showSendMail = true">{{ $t('nav.sidebar.send-mail') }}</button>
                         <RouterLink :to="{ name: 'feedback.index' }">{{ $t('nav.sidebar.view-feedback') }}</RouterLink>

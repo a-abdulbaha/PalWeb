@@ -42,9 +42,12 @@
                 "subtitle": "solo para Profesores"
             },
             "my-admin": "miAdmin",
-            "push-private-notification": "Enviar notificación privada",
-            "private-notification": "Esta es una notificación en un canal privado.",
-            "private-notification-failed": "No se pudo solicitar la notificación privada.",
+            "test-private-notification": "Probar notificación privada",
+            "test-private-notification-failed": "No se pudo solicitar la prueba del canal privado.",
+            "test-push-notification": "Probar notificación push",
+            "test-push-notification-requested": "Prueba solicitada. Comprueba tu dispositivo.",
+            "test-push-notification-unavailable": "Activa las notificaciones push en Ajustes para probarlas.",
+            "test-push-notification-failed": "No se pudo enviar la prueba de notificación push.",
             "send-mail": "Enviar Mail",
             "view-feedback": "Ver Feedback",
             "admin-actions": {
