@@ -43,6 +43,12 @@ const {
 
 const processing = ref(false);
 
+const accountPayload = () => ({
+    ...payload(),
+    language: locale.value,
+    theme: NavigationStore.activeTheme,
+});
+
 const isValidRequest = computed(() => {
     return Object.values(form).every(value => value.length);
 });
@@ -52,7 +58,7 @@ const signUp = async () => {
     clearErrors();
 
     try {
-        const {data} = await axios.post('/api/auth/signup', payload());
+        const {data} = await axios.post('/api/auth/signup', accountPayload());
         if (Capacitor.isNativePlatform()) {
             await storeNativeAuthToken(data.token);
         } else {

@@ -51,7 +51,10 @@ export async function attachWebPushSubscription(subscription) {
     const payload = typeof subscription?.toJSON === 'function'
         ? subscription.toJSON()
         : subscription;
-    const {data} = await axios.post('/api/push-subscriptions', payload);
+    const {data} = await axios.post('/api/push-subscriptions', {
+        ...payload,
+        locale: document.documentElement.lang,
+    });
     return {data};
 }
 

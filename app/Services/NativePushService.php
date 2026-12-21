@@ -3,58 +3,53 @@
 namespace App\Services;
 
 use App\Models\NativePushDevice;
-use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class NativePushService
 {
-    public function send(User $user, array $message): void
+    public function sendToDevice(NativePushDevice $device, array $message): void
     {
         $project = config('services.firebase.project_id');
-        NativePushDevice::query()->where('user_id', $user->id)->chunkById(100, function ($devices) use ($project, $message) {
-            foreach ($devices as $device) {
-                if ($device->platform === 'ios') {
-                    $response = Http::withToken($this->apnsToken())
-                        ->withOptions(['version' => '2.0'])
-                        ->withHeaders([
-                            'apns-topic' => config('services.apns.topic'),
-                            'apns-push-type' => 'alert',
-                            'apns-priority' => '10',
-                        ])
-                        ->acceptJson()
-                        ->post($this->apnsEndpoint().'/3/device/'.$device->token, [
-                            'aps' => ['alert' => ['title' => $message['title'], 'body' => $message['body']], 'sound' => 'default'],
-                            ...($message['data'] ?? []),
-                        ]);
-                } else {
-                    $payload = ['message' => [
-                        'token' => $device->token,
-                        'notification' => ['title' => $message['title'], 'body' => $message['body']],
-                        'data' => array_map('strval', $message['data'] ?? []),
-                        'android' => ['priority' => 'HIGH', 'notification' => ['channel_id' => 'palweb_reminders', 'icon' => 'ic_stat_palweb']],
-                    ]];
-                    if (! $project) throw new RuntimeException('Firebase project is not configured.');
-                    $response = Http::withToken($this->firebaseToken())->acceptJson()
-                        ->post("https://fcm.googleapis.com/v1/projects/{$project}/messages:send", $payload);
-                }
+        if ($device->platform === 'ios') {
+            $response = Http::withToken($this->apnsToken())
+                ->withOptions(['version' => '2.0'])
+                ->withHeaders([
+                    'apns-topic' => config('services.apns.topic'),
+                    'apns-push-type' => 'alert',
+                    'apns-priority' => '10',
+                ])
+                ->acceptJson()
+                ->post($this->apnsEndpoint().'/3/device/'.$device->token, [
+                    'aps' => ['alert' => ['title' => $message['title'], 'body' => $message['body']], 'sound' => 'default'],
+                    ...($message['data'] ?? []),
+                ]);
+        } else {
+            $payload = ['message' => [
+                'token' => $device->token,
+                'notification' => ['title' => $message['title'], 'body' => $message['body']],
+                'data' => array_map('strval', $message['data'] ?? []),
+                'android' => ['priority' => 'HIGH', 'notification' => ['channel_id' => 'palweb_reminders', 'icon' => 'ic_stat_palweb']],
+            ]];
+            if (! $project) throw new RuntimeException('Firebase project is not configured.');
+            $response = Http::withToken($this->firebaseToken())->acceptJson()
+                ->post("https://fcm.googleapis.com/v1/projects/{$project}/messages:send", $payload);
+        }
 
-                if ($response->successful()) {
-                    continue;
-                }
+        if ($response->successful()) {
+            return;
+        }
 
-                $errorCode = $device->platform === 'ios'
-                    ? $response->json('reason')
-                    : $response->json('error.details.0.errorCode');
-                if (in_array($errorCode, ['UNREGISTERED', 'BadDeviceToken', 'DeviceTokenNotForTopic'], true)) {
-                    $device->delete();
-                    continue;
-                }
+        $errorCode = $device->platform === 'ios'
+            ? $response->json('reason')
+            : $response->json('error.details.0.errorCode');
+        if (in_array($errorCode, ['UNREGISTERED', 'BadDeviceToken', 'DeviceTokenNotForTopic'], true)) {
+            $device->delete();
+            return;
+        }
 
-                $response->throw();
-            }
-        });
+        $response->throw();
     }
 
     private function firebaseToken(): string

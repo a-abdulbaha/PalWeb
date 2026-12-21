@@ -46,6 +46,8 @@ class StoreRegisteredUserRequest extends FormRequest
                 'confirmed',
                 Password::defaults(),
             ],
+            'language' => ['sometimes', 'string', 'in:en,es,ar'],
+            'theme' => ['sometimes', 'string', 'in:PalWebOS,Watermelon,Nabatean,Jerusalem,Falastin,Msaxxan'],
         ];
     }
 }

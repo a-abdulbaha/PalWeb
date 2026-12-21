@@ -22,6 +22,7 @@ export function initializeNativePush({store, router, startup}) {
         syncPromise = syncPromise.then(() => axios.post('/api/push-subscriptions/native', {
             token,
             platform: Capacitor.getPlatform(),
+            locale: document.documentElement.lang,
         })).catch(error => console.warn('Unable to register native push token:', error.response?.status ?? error.message));
         await syncPromise;
     };

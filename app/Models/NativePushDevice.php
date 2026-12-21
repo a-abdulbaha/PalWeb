@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class NativePushDevice extends Model
 {
-    protected $fillable = ['user_id', 'platform', 'token'];
+    protected $fillable = ['user_id', 'platform', 'token', 'locale'];
 
     public function user(): BelongsTo
     {

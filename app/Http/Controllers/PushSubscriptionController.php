@@ -13,13 +13,18 @@ class PushSubscriptionController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string', 'max:512'],
             'platform' => ['required', 'in:android,ios'],
+            'locale' => ['nullable', 'in:en,es,ar'],
         ]);
 
         // A token belongs to one installation. Moving it here detaches it from
         // whichever account last used the device.
         NativePushDevice::query()->updateOrCreate(
             ['token' => $validated['token']],
-            ['user_id' => $request->user()->id, 'platform' => $validated['platform']],
+            [
+                'user_id' => $request->user()->id,
+                'platform' => $validated['platform'],
+                'locale' => $validated['locale'] ?? $request->getPreferredLanguage(['en', 'es', 'ar']) ?? 'en',
+            ],
         );
 
         return response()->json(['message' => 'Native push device saved.']);
@@ -42,12 +47,16 @@ class PushSubscriptionController extends Controller
             'endpoint' => ['required', 'string'],
             'keys.p256dh' => ['required', 'string'],
             'keys.auth' => ['required', 'string'],
+            'locale' => ['nullable', 'in:en,es,ar'],
         ]);
+
+        $resolvedLocale = $validated['locale'] ?? $request->getPreferredLanguage(['en', 'es', 'ar']) ?? 'en';
 
         $request->user()->updatePushSubscription(
             $validated['endpoint'],
             $validated['keys']['p256dh'],
-            $validated['keys']['auth']
+            $validated['keys']['auth'],
+            $resolvedLocale
         );
 
         return response()->json([

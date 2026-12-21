@@ -23,6 +23,7 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($request->password),
             'language' => $request->language,
             'dialect_id' => '8',
+            'preferences' => ['theme' => $request->theme ?? 'Msaxxan']
         ]);
 
         event(new Registered($user));

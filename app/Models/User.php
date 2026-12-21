@@ -40,6 +40,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'discord_id',
         'discord_token',
         'discord_refresh_token',
+        'preferences',
     ];
 
     protected $hidden = [
